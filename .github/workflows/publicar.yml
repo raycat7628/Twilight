@@ -7,10 +7,10 @@ jobs:
       matrix:
         include:
           - sistema: windows-latest
-            archivo: Twilight.exe
+            archivo: TwilightPair.exe
             opciones: --windowed --icon beamqr/recursos/icono.ico --add-data beamqr/reparar.ps1:beamqr
           - sistema: ubuntu-22.04  # cuanto más antiguo, en más distribuciones funciona
-            archivo: Twilight-linux-x86_64
+            archivo: TwilightPair-linux-x86_64
             opciones: --add-data beamqr/sistema.sh:beamqr
     runs-on: ${{ matrix.sistema }}
     steps:
@@ -22,9 +22,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-image0 libxcb-render-util0
       - run: pip install -r requirements.txt -r requirements-build.txt
       - run: python -m unittest discover -s tests -t .
-      - run: python -m PyInstaller --noconfirm --clean --onefile --name Twilight --add-data beamqr/recursos:beamqr/recursos --add-data beamqr/web:beamqr/web ${{ matrix.opciones }} lanzador.py
+      - run: python -m PyInstaller --noconfirm --clean --onefile --name TwilightPair --add-data beamqr/recursos:beamqr/recursos --add-data beamqr/web:beamqr/web ${{ matrix.opciones }} lanzador.py
       - if: runner.os == 'Linux'
-        run: mv dist/Twilight dist/Twilight-linux-x86_64
+        run: mv dist/TwilightPair dist/TwilightPair-linux-x86_64
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.archivo }}
@@ -44,4 +44,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(python3 -c 'from beamqr.config import VERSION; print(VERSION)')
-          gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "Twilight $V" --generate-notes
+          # Copias con el nombre antiguo para que la 3.3 pueda actualizarse.
+          cp dist/TwilightPair.exe dist/Twilight.exe
+          cp dist/TwilightPair-linux-x86_64 dist/Twilight-linux-x86_64
+          gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "TwilightPair $V" --generate-notes
