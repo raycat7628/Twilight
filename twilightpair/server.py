@@ -63,7 +63,8 @@ class _Base(BaseHTTPRequestHandler):
 
 
 def crear_servidores(sesion, sunshine, nombre, ip, puerto, confianza=None):
-    url_base = f"http://{nombre}:{puerto}/p/"
+    # The Tailscale IP works even when a phone cannot resolve names.
+    url_base = f"http://{ip}:{puerto}/p/"
     buzon = Buzon()
     secreto = secrets.token_urlsafe(16)  # stops another website from "clicking" Approve for you
 

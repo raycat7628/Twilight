@@ -103,7 +103,56 @@ configurar() {
     return $fallo
 }
 
+SUNSHINE_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/sunshine"
+
+detener() {
+    systemctl --user disable --now app-dev.lizardbyte.app.Sunshine 2>/dev/null
+    systemctl --user disable --now sunshine 2>/dev/null
+}
+
+quitar_cortafuegos() {  # only the rules "setup" adds
+    local red=100.64.0.0/10 p
+    local tcp="8765 47984 47989 48010" udp="47998:48000 48002 48010"
+    if systemctl is-active --quiet ufw; then
+        for p in $tcp; do root ufw delete allow from $red to any port "$p" proto tcp || return 1; done
+        for p in $udp; do root ufw delete allow from $red to any port "$p" proto udp || return 1; done
+    elif systemctl is-active --quiet firewalld; then
+        regla() { root firewall-cmd --permanent \
+            --remove-rich-rule="rule family=ipv4 source address=$red port port=$1 protocol=$2 accept"; }
+        for p in $tcp; do regla "$p" tcp; done
+        for p in $udp; do regla "${p/:/-}" udp; done
+        root firewall-cmd --reload
+    fi
+}
+
+reiniciar() {  # $1 = backup file
+    detener
+    # Backup first: if it fails, nothing gets deleted.
+    if [ -d "$SUNSHINE_DIR" ]; then
+        (umask 077; tar -czf "$1" -C "$(dirname "$SUNSHINE_DIR")" sunshine) || return 1
+    fi
+    quitar_cortafuegos || return 1
+    if [ $FAMILIA = arch ]; then root pacman -R sunshine || return 1
+    else root apt-get purge sunshine || return 1; fi
+    rm -rf "$SUNSHINE_DIR" "${XDG_CONFIG_HOME:-$HOME/.config}/twilightpair/configured"
+    instalar_sunshine
+}
+
+restaurar() {  # $1 = backup file
+    local temp
+    temp=$(mktemp -d) || return 1
+    # Unpack aside first, so a broken file does not destroy the current setup.
+    tar -xzf "$1" -C "$temp" && [ -d "$temp/sunshine" ] || { rm -rf "$temp"; return 1; }
+    detener
+    rm -rf "$SUNSHINE_DIR" && mv "$temp/sunshine" "$SUNSHINE_DIR" || return 1
+    rm -rf "$temp"
+    systemctl --user enable --now app-dev.lizardbyte.app.Sunshine 2>/dev/null ||
+        systemctl --user enable --now sunshine
+}
+
 case "${1:-}" in
+    reset) reiniciar "$2" ;;
+    restore) restaurar "$2" ;;
     install)
         case "${2:-}" in
             tailscale) instalar_tailscale ;;

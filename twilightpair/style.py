@@ -30,6 +30,7 @@ QPushButton:focus {{ border-color: #8b93a7; }}
 QPushButton:disabled {{ color: #6d717c; }}
 QPushButton#peligro {{ background: #3a2327; border-color: #7a353c; color: {ROJO}; }}
 QPushButton#peligro:hover {{ background: #4a292f; }}
+QPushButton#copiado {{ background: #1f3d2b; border-color: #4ade80; color: #4ade80; }}
 QPushButton#aviso {{ background: #3a3222; border-color: #8a6d2a; color: #f2c14e; }}
 QPushButton#hecho {{ color: #4ade80; }}
 QMenu {{ background: #2d3038; border: 1px solid #454956; border-radius: 8px; padding: 4px; }}

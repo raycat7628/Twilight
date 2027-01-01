@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFrame, QHBoxLa
                                QMainWindow, QMessageBox, QPushButton, QScrollArea, QVBoxLayout,
                                QWidget)
 
+from .advanced import AdvancedDialog
 from . import sunshine_updates, app_updater, config, elevation, guide, i18n, installer, linux, keystore, system_check, tailscale
 from .devices import TIPOS, partes
 from .i18n import tr
@@ -98,6 +99,13 @@ class Fondo(QObject):
         threading.Thread(target=trabajar, daemon=True).start()
 
 
+def resaltar(pieza, estilo):
+    """Changes a button's look ("aviso" is yellow) and repaints it."""
+    pieza.setObjectName(estilo)
+    pieza.style().unpolish(pieza)
+    pieza.style().polish(pieza)
+
+
 class VentanaQR(QDialog):
     """The QR and, when a request arrives, the approve or reject buttons."""
 
@@ -109,8 +117,9 @@ class VentanaQR(QDialog):
         self.setMinimumWidth(420)
         orden = QVBoxLayout(self)
         self.titulo, self.qr, self.detalle = texto("", "seccion"), QLabel(), texto("", "suave")
-        self.copiar = boton('Copy link', "copiar",
-                            lambda: QApplication.clipboard().setText(self.url))
+        self.copiar = boton('Copy link', "copiar", self.copiar_enlace)
+        # Restartable timer: copying again simply starts the 3 seconds over.
+        self.volver = QTimer(self, singleShot=True, interval=3000, timeout=self.restaurar_copiar)
         self.aprobar = boton('Approve', "mas", lambda: self.resolver(True))
         self.rechazar = boton('Reject', "cerrar", lambda: self.resolver(False), "peligro", ROJO)
         for pieza in (self.titulo, self.qr, self.detalle, self.copiar, self.aprobar, self.rechazar):
@@ -123,6 +132,16 @@ class VentanaQR(QDialog):
         self.reloj.start(1000)
         self.finished.connect(self.cerrar)
         self.pintar()
+
+    def copiar_enlace(self):
+        QApplication.clipboard().setText(self.url)
+        poner(self.copiar, 'Copied')
+        resaltar(self.copiar, "copiado")
+        self.volver.start()
+
+    def restaurar_copiar(self):
+        poner(self.copiar, 'Copy link')
+        resaltar(self.copiar, "")
 
     def pintar(self):
         s = self.panel.buzon.ver()
@@ -283,7 +302,9 @@ class Servicio:
         marcar(self.pastilla, "● " + tr(NOMBRE_LISTO[self.programa]) if estado == "listo"
                else tr(explicacion or 'Unknown'), estado == "listo")
         self.detalle.setText(tr(detalle))
-        poner(self.boton, etiqueta or 'Settings')
+        falta = estado == "falta"
+        poner(self.boton, "⚠ Install" if falta else etiqueta or 'Settings')
+        resaltar(self.boton, "aviso" if falta else "")
         self.boton.setEnabled(not self.ventana.ocupado)
 
     def pulsar(self):
@@ -324,6 +345,7 @@ class Ventana(QMainWindow):
         self.boton_app = boton("", "actualizar", self.pulsar_app)
         self.estado_app = 'Checking…'
         fila.addWidget(self.boton_app)
+        fila.addWidget(boton("Advanced settings", "engranaje", self.abrir_avanzado))
         # Button with a menu, so it looks as rounded as the rest.
         self.selector = QPushButton(f"{i18n.LANGUAGES[i18n.current]}  ▾")
         self.selector.setCursor(Qt.PointingHandCursor)
@@ -381,6 +403,11 @@ class Ventana(QMainWindow):
     def pintar_app(self):
         self.boton_app.setText(f"{tr('Update TwilightPair')} v{self.app_nueva['version']}"
                                if self.app_nueva else f"v{config.VERSION} · {tr(self.estado_app)}")
+
+        resaltar(self.boton_app, "aviso" if self.app_nueva else "")
+
+    def abrir_avanzado(self):
+        AdvancedDialog(self).exec()
 
     def comprobar_app(self):
         if app_updater.gestionada():  # no network request and nothing to click
@@ -835,6 +862,7 @@ class Ventana(QMainWindow):
         self.actualizar.setEnabled(False)
 
         def pintar(hay, error):
+            resaltar(self.actualizar, "aviso" if hay else "")
             self.hay_nueva = bool(hay)
             poner(self.actualizar, 'Update Sunshine' if hay else
                                     'Sunshine: could not check' if error or hay is None
