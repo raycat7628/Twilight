@@ -1,0 +1,47 @@
+# Compila Windows y Linux y crea la versión. Se lanza a mano: Actions > Publicar > Run workflow.
+name: Publicar
+on: workflow_dispatch
+jobs:
+  compilar:
+    strategy:
+      matrix:
+        include:
+          - sistema: windows-latest
+            archivo: Twilight.exe
+            opciones: --windowed --icon beamqr/recursos/icono.ico --add-data beamqr/reparar.ps1:beamqr
+          - sistema: ubuntu-22.04  # cuanto más antiguo, en más distribuciones funciona
+            archivo: Twilight-linux-x86_64
+            opciones: --add-data beamqr/sistema.sh:beamqr
+    runs-on: ${{ matrix.sistema }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-image0 libxcb-render-util0
+      - run: pip install -r requirements.txt -r requirements-build.txt
+      - run: python -m unittest discover -s tests -t .
+      - run: python -m PyInstaller --noconfirm --clean --onefile --name Twilight --add-data beamqr/recursos:beamqr/recursos --add-data beamqr/web:beamqr/web ${{ matrix.opciones }} lanzador.py
+      - if: runner.os == 'Linux'
+        run: mv dist/Twilight dist/Twilight-linux-x86_64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.archivo }}
+          path: dist/${{ matrix.archivo }}
+  publicar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # solo este trabajo puede crear la versión
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(python3 -c 'from beamqr.config import VERSION; print(VERSION)')
+          gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "Twilight $V" --generate-notes
