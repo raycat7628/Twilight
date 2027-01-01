@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "twilightpair"
+description = "Pair Moonlight with Sunshine over Tailscale using a QR code."
+readme = "README.md"
+license = "GPL-3.0-only"
+requires-python = ">=3.10"
+dependencies = ["segno>=1.6,<2", "PySide6>=6.8,<7", "keyring>=25,<26"]
+dynamic = ["version"]
+
+[project.optional-dependencies]
+build = ["pyinstaller>=6.10,<7"]
+
+[tool.setuptools]
+packages = ["twilightpair"]
+
+[tool.setuptools.package-data]
+twilightpair = ["assets/*", "web/*", "*.sh", "*.ps1"]
+
+[tool.setuptools.dynamic]
+version = { attr = "twilightpair.config.VERSION" }

@@ -1,0 +1,54 @@
+# Pushing a tag such as v3.5 builds Windows and Linux and publishes the release.
+name: Release
+on:
+  push:
+    tags: ["v*.*"]
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            file: TwilightPair.exe
+            options: --windowed --icon twilightpair/assets/icon.ico --add-data twilightpair/repair.ps1:twilightpair
+          - os: ubuntu-22.04  # the older it is, the more distributions it runs on
+            file: TwilightPair-linux-x86_64
+            options: --add-data twilightpair/system.sh:twilightpair
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libxcb-image0 libxcb-render-util0
+      # The tag is the single source of the version number.
+      - shell: bash
+        run: sed -i "s/^VERSION = \"[^\"]*\"/VERSION = \"${GITHUB_REF_NAME#v}\"/" twilightpair/config.py
+      - run: pip install ".[build]"
+      - run: python -m unittest discover -s tests -t .
+      - run: python -m PyInstaller --noconfirm --clean --onefile --name TwilightPair --add-data twilightpair/assets:twilightpair/assets --add-data twilightpair/web:twilightpair/web ${{ matrix.options }} launcher.py
+      - if: runner.os == 'Linux'
+        run: mv dist/TwilightPair dist/TwilightPair-linux-x86_64
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.file }}
+          path: dist/${{ matrix.file }}
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # only this job can create the release
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Copies with the old names let 3.3 update itself (to be removed in 4.0).
+          cp dist/TwilightPair.exe dist/Twilight.exe
+          cp dist/TwilightPair-linux-x86_64 dist/Twilight-linux-x86_64
+          gh release create "$GITHUB_REF_NAME" dist/* --title "TwilightPair ${GITHUB_REF_NAME#v}" --generate-notes

@@ -1,0 +1,8 @@
+TwilightPair
+
+1. Open TwilightPair (language: top right).
+2. Install what is missing (Sunshine, Tailscale).
+3. Click "Pair new device".
+
+Other device: Tailscale + Moonlight.
+The app is not code-signed yet: Windows may show a warning.

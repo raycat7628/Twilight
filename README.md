@@ -29,8 +29,15 @@ If it matches, choose **More info → Run anyway**, or open the file's **Propert
 Check Tailscale on both devices, run **Set up Windows/Linux**, or unpair only that device and try again.
 
 ## Development
-Run `Twilight.bat` or `./twilight.sh`. Tests: `python3 -m unittest discover -s tests -t .`
-To release, change `VERSION` in `beamqr/config.py`, commit, then run **Actions → Publicar**.
+Run `TwilightPair.bat` (Windows) or `./twilightpair.sh` (Linux). Tests: `python3 -m unittest discover -s tests -t .`
+
+To release, push a tag; the version number comes from it:
+
+```bash
+git tag v3.6 && git push origin v3.6
+```
+
+Version 4.0 will stop publishing the old file names, so 3.3 users will need a manual download.
 
 ## License
 GPL-3.0. Independent project, not affiliated with Sunshine, Moonlight or Tailscale.

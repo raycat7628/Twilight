@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from beamqr import linux
+from twilightpair import linux
 
 
 class PruebaLinux(unittest.TestCase):

@@ -1,11 +1,11 @@
 import unittest
 
-from beamqr.session import Sesion
+from twilightpair.session import Sesion
 
 
 class PruebaSesion(unittest.TestCase):
     def setUp(self):
-        self.ahora = 0  # reloj falso que movemos a mano
+        self.ahora = 0  # fake clock moved by hand
         self.sesion = Sesion(300, reloj=lambda: self.ahora)
 
     def test_token_correcto_e_incorrecto(self):
