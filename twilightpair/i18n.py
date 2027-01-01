@@ -3,17 +3,7 @@ import json
 from pathlib import Path
 
 SETTINGS = Path.home() / ".twilight.json"  # stores only the language, never passwords
-LANGUAGES = {'Copied': 'Copiado',
-      '⚠ Install': '⚠ Instalar',
-      'Advanced settings': 'Ajustes avanzados',
-      'For emergencies only. Backups are saved in': 'Solo para emergencias. Las copias se guardan en',
-      'Reinstall Sunshine from scratch': 'Reinstalar Sunshine desde cero',
-      'Restore backup': 'Cargar copia de seguridad',
-      "This deletes Sunshine's user, settings and pairings, saved session, trusted devices and TwilightPair firewall rules.\nType RESET to continue:": 'Esto borra el usuario, ajustes y emparejamientos de Sunshine, la sesión guardada, los dispositivos de confianza y las reglas de cortafuegos de TwilightPair.\nEscribe RESET para continuar:',
-      'The current Sunshine settings will be replaced. Continue?': 'Se sustituirá la configuración actual de Sunshine. ¿Continuar?',
-      'Done.': 'Hecho.',
-      'It did not finish. Check the terminal messages.': 'No se completó. Mira los mensajes de la terminal.',
-      "en": "English", "es": "Español"}
+LANGUAGES = {"en": "English", "es": "Español"}
 
 
 def _read():
@@ -40,7 +30,17 @@ def tr(text):
     return ES.get(text, text) if current == "es" else text
 
 
-ES = {'Windows configured': 'Windows configurado',
+ES = {'Copied': 'Copiado',
+      '⚠ Install': '⚠ Instalar',
+      'Advanced settings': 'Ajustes avanzados',
+      'For emergencies only. Backups are saved in': 'Solo para emergencias. Las copias se guardan en',
+      'Reinstall Sunshine from scratch': 'Reinstalar Sunshine desde cero',
+      'Restore backup': 'Cargar copia de seguridad',
+      "This deletes Sunshine's user, settings and pairings, saved session, trusted devices and TwilightPair firewall rules.\nType RESET to continue:": 'Esto borra el usuario, ajustes y emparejamientos de Sunshine, la sesión guardada, los dispositivos de confianza y las reglas de cortafuegos de TwilightPair.\nEscribe RESET para continuar:',
+      'The current Sunshine settings will be replaced. Continue?': 'Se sustituirá la configuración actual de Sunshine. ¿Continuar?',
+      'Done.': 'Hecho.',
+      'It did not finish. Check the terminal messages.': 'No se completó. Mira los mensajes de la terminal.',
+      'Windows configured': 'Windows configurado',
       'Linux configured': 'Linux configurado',
       '⚠ Set up Windows': '⚠ Configurar Windows',
       '⚠ Set up Linux': '⚠ Configurar Linux',
