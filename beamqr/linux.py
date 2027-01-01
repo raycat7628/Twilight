@@ -5,6 +5,9 @@ import tempfile
 import time
 from pathlib import Path
 
+from . import idiomas
+from .idiomas import tr
+
 GUION = Path(__file__).with_name("sistema.sh")
 
 # (terminal, argumentos previos a la orden)
@@ -14,7 +17,7 @@ TERMINALES = (("konsole", ["-e"]), ("gnome-terminal", ["--wait", "--"]), ("ptyxi
 
 # La terminal deja el resultado en un archivo ($1): no todas devuelven el código de salida.
 ENVOLTORIO = ('f=$1; shift; r=1; trap \'echo $r > "$f"\' EXIT; bash "$@"; r=$?; '
-              'echo $r > "$f"; trap - EXIT; read -rp "Pulsa Intro para cerrar"')
+              'echo $r > "$f"; trap - EXIT; [ "$TW_LANG" = es ] && m="Pulsa Intro para cerrar" || m="Press Enter to close"; read -rp "$m"')
 
 
 def en_terminal(*argumentos, espera=3600):
@@ -23,11 +26,11 @@ def en_terminal(*argumentos, espera=3600):
         if shutil.which(nombre):
             break
     else:
-        print(f"No encuentro una terminal. Ejecuta a mano: bash {GUION} {' '.join(argumentos)}")
+        print(f"{tr('No encuentro una terminal. Ejecuta a mano')}: bash {GUION} {' '.join(argumentos)}")
         return False
     with tempfile.TemporaryDirectory() as carpeta:
         resultado = Path(carpeta) / "codigo"
-        proceso = subprocess.Popen([nombre, *previos, "bash", "-c", ENVOLTORIO, "twilight",
+        proceso = subprocess.Popen([nombre, *previos, "bash", "-c", f"export TW_LANG={idiomas.actual}; " + ENVOLTORIO, "twilight",
                                     str(resultado), str(GUION), *argumentos])
         limite = time.monotonic() + espera
         while time.monotonic() < limite:

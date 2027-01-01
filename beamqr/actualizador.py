@@ -8,6 +8,8 @@ import sys
 import urllib.request
 
 from . import config
+from .idiomas import tr
+
 
 PAGINA = f"https://github.com/{config.REPO}/releases/latest"
 API = f"https://api.github.com/repos/{config.REPO}/releases/latest"
@@ -25,7 +27,7 @@ def empaquetada():
 
 def _abrir(url):
     if not url.startswith("https://"):
-        raise ValueError("solo se descarga por https")
+        raise ValueError(tr("solo se descarga por https"))
     contexto = ssl.create_default_context()
     # El binario creado en Ubuntu no siempre encuentra los certificados de otra distribución.
     for ruta in ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"):
@@ -75,7 +77,7 @@ def instalar(nueva, destino=None, abrir=_abrir, reiniciar=True):
                 huella.update(trozo)
                 salida.write(trozo)
         if huella.hexdigest() != nueva["sha256"]:
-            raise ValueError("la descarga está incompleta o alterada")
+            raise ValueError(tr("la descarga está incompleta o alterada"))
         os.chmod(temporal, 0o755)
         sustituir(temporal, destino)
     finally:

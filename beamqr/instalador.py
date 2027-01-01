@@ -1,5 +1,7 @@
 """Instala con winget, y solo lo que la lista de abajo permite."""
 import subprocess
+from .idiomas import tr
+
 
 PAQUETES = {"tailscale": "Tailscale.Tailscale", "sunshine": "LizardByte.Sunshine"}
 
@@ -15,5 +17,5 @@ def instalar(programa, ejecutar=subprocess.run):
     try:
         return ejecutar(orden(programa)).returncode == 0
     except OSError:
-        print("No encuentro winget. Actualiza 'Instalador de aplicación' en Microsoft Store.")
+        print(tr("No encuentro winget. Actualiza 'Instalador de aplicación' en Microsoft Store."))
         return False

@@ -1,14 +1,16 @@
 ﻿# Se ejecuta como administrador. Hace solo lo que está escrito aquí.
-param([int]$Puerto = 8765)
+param([int]$Puerto = 8765, [string]$Idioma = "en")
 $ErrorActionPreference = "Stop"
+
+function T($en, $es) { if ($Idioma -eq "es") { $es } else { $en } }
 
 function Paso($titulo, $accion) {
     # Si un paso falla se avisa y se sigue con los demás.
     try { & $accion; Write-Host "[OK] $titulo" -ForegroundColor Green }
-    catch { Write-Host "[FALLO] $titulo : $_" -ForegroundColor Red }
+    catch { Write-Host "$(T '[FAILED]' '[FALLO]') $titulo : $_" -ForegroundColor Red }
 }
 
-Paso "Cortafuegos para Twilight (solo desde Tailscale)" {
+Paso (T "Firewall rule for Twilight (Tailscale only)" "Cortafuegos para Twilight (solo desde Tailscale)") {
     # Borrar y crear evita reglas duplicadas al repetirlo.
     Get-NetFirewallRule -DisplayName "BeamQR" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     Get-NetFirewallRule -DisplayName "Twilight" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
@@ -17,19 +19,19 @@ Paso "Cortafuegos para Twilight (solo desde Tailscale)" {
 }
 
 foreach ($nombre in "Tailscale", "SunshineService") {
-    Paso "Servicio $nombre : arranque automático y en marcha" {
+    Paso (T "Service $nombre : automatic start and running" "Servicio $nombre : arranque automático y en marcha") {
         Set-Service -Name $nombre -StartupType Automatic
         Start-Service -Name $nombre
     }
 }
 
 if (Get-Service -Name "ViGEmBus" -ErrorAction SilentlyContinue) {
-    Write-Host "[OK] Driver de mando ViGEmBus ya instalado" -ForegroundColor Green
+    Write-Host (T "[OK] ViGEmBus gamepad driver already installed" "[OK] Driver de mando ViGEmBus ya instalado") -ForegroundColor Green
 } else {
-    Write-Host "No encuentro ViGEmBus (mandos virtuales Xbox 360 / DS4). Ya no recibe mantenimiento."
-    if ((Read-Host "¿Instalarlo? (s/N)") -eq "s") {
+    Write-Host (T "ViGEmBus not found (virtual Xbox 360 / DS4 gamepads). It is no longer maintained." "No encuentro ViGEmBus (mandos virtuales Xbox 360 / DS4). Ya no recibe mantenimiento.")
+    if ((Read-Host (T "Install it? (y/N)" "¿Instalarlo? (s/N)")) -in "s", "y") {
         winget install -e --id ViGEm.ViGEmBus --source winget
-        if ($LASTEXITCODE -eq 0) { Write-Host "Reinicia el PC." } else { Write-Host "[FALLO] winget no lo instaló" }
+        if ($LASTEXITCODE -eq 0) { Write-Host (T "Restart your PC." "Reinicia el PC.") } else { Write-Host (T "[FAILED] winget did not install it" "[FALLO] winget no lo instaló") }
     }
 }
-Read-Host "Terminado. Pulsa Intro para cerrar"
+Read-Host (T "Done. Press Enter to close" "Terminado. Pulsa Intro para cerrar")

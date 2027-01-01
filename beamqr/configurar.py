@@ -5,12 +5,14 @@ Twilight atiende conexiones de red, así que no debe ejecutarse entero como admi
 import ctypes
 from pathlib import Path
 
+from . import idiomas
+
 GUION = Path(__file__).with_name("reparar.ps1")
 
 
 def argumentos(puerto):
     # int() garantiza que aquí no se cuele texto que acabe ejecutándose.
-    return f'-NoProfile -ExecutionPolicy Bypass -File "{GUION}" -Puerto {int(puerto)}'
+    return f'-NoProfile -ExecutionPolicy Bypass -File "{GUION}" -Idioma {idiomas.actual} -Puerto {int(puerto)}'
 
 
 def lanzar(puerto):

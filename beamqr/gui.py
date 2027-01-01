@@ -10,11 +10,11 @@ import webbrowser
 import segno
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPalette, QPixmap
-from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QMessageBox, QPushButton, QScrollArea, QVBoxLayout,
                                QWidget)
 
-from . import actualizaciones, actualizador, config, configurar, guia, idiomas, instalador, linux, tailscale
+from . import actualizaciones, actualizador, config, configurar, guia, idiomas, instalador, linux, llavero, tailscale
 from .dispositivos import TIPOS, partes
 from .idiomas import tr
 from .estilo import HOJA, RECURSOS, ROJO, SUAVE, dibujo, icono
@@ -225,10 +225,9 @@ class Ventana(QMainWindow):
         fila.addWidget(imagen(QPixmap(str(RECURSOS / "logo.png")).scaledToHeight(
             56, Qt.SmoothTransformation)))
         fila.addStretch(1)
-        fila.addWidget(texto(f"v{config.VERSION}", "suave", traducir=False))
         self.app_nueva = None
-        self.boton_app = boton("Actualizar Twilight", "actualizar", self.actualizar_app)
-        self.boton_app.hide()
+        self.boton_app = boton("", "actualizar", self.pulsar_app)
+        self.estado_app = "Revisando…"
         fila.addWidget(self.boton_app)
         selector = QComboBox()
         for codigo, nombre_idioma in idiomas.IDIOMAS.items():
@@ -258,15 +257,82 @@ class Ventana(QMainWindow):
         QTimer(self, timeout=self.revisar).start(4000)
         self.revisar()
         self.buscar_actualizacion()
-        self.fondo(actualizador.buscar, self.avisar_app)
+        self.comprobar_app()
+        self.almacen, self.guardada = None, None
+        self.fondo(self.leer_sesion, self.poner_sesion)
         raiz.setFocusPolicy(Qt.ClickFocus)
         raiz.setFocus()
 
     # Actualizaciones de la propia Twilight.
+    def pintar_app(self):
+        self.boton_app.setText(f"{tr('Actualizar Twilight')} v{self.app_nueva['version']}"
+                               if self.app_nueva else f"v{config.VERSION} · {tr(self.estado_app)}")
+
+    def comprobar_app(self):
+        self.estado_app = "Revisando…"
+        self.pintar_app()
+        self.fondo(actualizador.buscar, self.avisar_app)
+
     def avisar_app(self, nueva, error):
-        if nueva:  # sin internet o sin versiones publicadas no molestamos
-            self.app_nueva = nueva
-            self.boton_app.show()
+        self.app_nueva = nueva
+        self.estado_app = "No se pudo comprobar" if error else "Al día"
+        self.pintar_app()
+
+    def pulsar_app(self):
+        if self.app_nueva:
+            self.actualizar_app()
+        else:
+            self.comprobar_app()
+
+    # Sesión guardada. El almacén puede pedir desbloqueo, así que va en otro hilo.
+    def leer_sesion(self):
+        almacen = llavero.abrir()
+        return almacen, llavero.leer(almacen) if almacen else None
+
+    def poner_sesion(self, valor, error):
+        self.almacen, datos = valor or (None, None)
+        self.recordar.setEnabled(bool(self.almacen))
+        self.olvidar.setEnabled(bool(self.almacen))
+        self.sin_llavero.setVisible(not self.almacen)
+        if datos and not (self.usuario.text() or self.clave.text()):
+            self.guardada = datos
+            self.usuario.setText(datos[0])
+            self.clave.setText(datos[1])
+            self.recordar.setChecked(True)
+            self.cargar_dispositivos()
+
+    def pulsar_recordar(self, marcada):
+        if marcada:
+            self.cargar_dispositivos()  # solo se guarda si Sunshine acepta los datos
+        else:
+            self.borrar_sesion()
+
+    def borrar_sesion(self):
+        self.guardada = None
+        if self.almacen:
+            self.fondo(lambda: llavero.olvidar(self.almacen),
+                       lambda _, error: error and self.avisar(str(error)))
+
+    def olvidar_sesion(self):
+        self.recordar.setChecked(False)
+        self.borrar_sesion()
+        self.usuario.clear()
+        self.clave.clear()
+        self.dibujada = None
+        self.cuenta.setText("")
+        self.vaciar(tr("Escribe tu usuario y contraseña para verlos."))
+
+    def guardar_sesion(self, credenciales):
+        if self.almacen and self.recordar.isChecked() and credenciales != self.guardada:
+            self.guardada = credenciales
+
+            def terminar(_, error):
+                if error:
+                    self.guardada = None
+                    self.recordar.setChecked(False)
+                    self.avisar(str(error))
+
+            self.fondo(lambda: llavero.guardar(self.almacen, *credenciales), terminar)
 
     def actualizar_app(self):
         if not actualizador.empaquetada():  # desde el código no hay nada que sustituir
@@ -277,23 +343,25 @@ class Ventana(QMainWindow):
             return
         self.ocupado = True
         self.boton_app.setEnabled(False)
-        poner(self.boton_app, "Descargando…")
+        self.boton_app.setText(tr("Descargando…"))
 
         def terminar(_, error):
             if not error:
                 return QApplication.quit()
             self.ocupado = False
             self.boton_app.setEnabled(True)
-            poner(self.boton_app, "Actualizar Twilight")
+            self.pintar_app()
             self.avisar(f"{tr('No se pudo actualizar Twilight.')}\n{error}")
 
         self.fondo(lambda: actualizador.instalar(self.app_nueva), terminar)
 
     def cambiar_idioma(self, codigo):
         idiomas.cambiar(codigo)
-        for pieza in self.findChildren(QLabel) + self.findChildren(QPushButton):
+        for pieza in (self.findChildren(QLabel) + self.findChildren(QPushButton)
+                      + self.findChildren(QCheckBox)):
             if pieza.property("es"):
                 pieza.setText(tr(pieza.property("es")))
+        self.pintar_app()
         self.dibujada = None  # obliga a redibujar la lista en el idioma nuevo
         self.revisar()
 
@@ -320,10 +388,24 @@ class Ventana(QMainWindow):
         copiar.clicked.connect(lambda: QApplication.clipboard().setText(self.usuario.text()))
         ver.clicked.connect(lambda: self.clave.setEchoMode(
             QLineEdit.Normal if self.clave.echoMode() == QLineEdit.Password else QLineEdit.Password))
+        sesion = QHBoxLayout()
+        self.recordar = QCheckBox()
+        poner(self.recordar, "Recordar sesión")
+        self.recordar.clicked.connect(self.pulsar_recordar)  # "clicked": solo si lo pulsas tú
+        self.olvidar = boton("Olvidar sesión", "papelera", self.olvidar_sesion)
+        self.recordar.setEnabled(False)
+        self.olvidar.setEnabled(False)
+        sesion.addWidget(self.recordar, 1)
+        sesion.addWidget(self.olvidar)
+        orden.addLayout(sesion)
+        self.sin_llavero = texto("No hay un llavero del sistema disponible para guardar la sesión.", "suave")
+        self.sin_llavero.setWordWrap(True)
+        self.sin_llavero.hide()
+        orden.addWidget(self.sin_llavero)
         fila = QHBoxLayout()
         fila.addWidget(boton(f"Configurar {config.SISTEMA}",
                              "linux" if config.LINUX else "windows", self.configurar), 1)
-        self.actualizar = boton("Sin actualizaciones", "actualizar", self.pulsar_actualizar)
+        self.actualizar = boton("Sunshine: sin actualizaciones", "actualizar", self.pulsar_actualizar)
         fila.addWidget(self.actualizar, 1)
         orden.addSpacing(8)
         orden.addLayout(fila)
@@ -406,8 +488,12 @@ class Ventana(QMainWindow):
             if error:
                 if getattr(error, "codigo", None) == 401:
                     self.rechazadas = credenciales
+                    if credenciales == self.guardada:  # ya no vale: se olvida
+                        self.borrar_sesion()
+                        self.clave.clear()
                 self.cuenta.setText("")
                 return self.vaciar(str(error))
+            self.guardar_sesion(credenciales)
             self.pintar_dispositivos(*valor)
 
         self.fondo(pedir, pintar)
@@ -541,14 +627,14 @@ class Ventana(QMainWindow):
                    else lambda: instalador.instalar(programa, ejecutar), terminar)
 
     def buscar_actualizacion(self):
-        poner(self.actualizar, "Buscando…")
+        poner(self.actualizar, "Sunshine: buscando…")
         self.actualizar.setEnabled(False)
 
         def pintar(hay, error):
             self.hay_nueva = bool(hay)
             poner(self.actualizar, "Actualizar Sunshine" if hay else
-                                    "Reintentar búsqueda" if error or hay is None
-                                    else "Sin actualizaciones")
+                                    "Sunshine: no se pudo comprobar" if error or hay is None
+                                    else "Sunshine: sin actualizaciones")
             self.actualizar.setEnabled(True)
 
         self.fondo(linux.hay_actualizacion if config.LINUX

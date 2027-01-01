@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import subprocess
+from .idiomas import tr
 
 
 class ErrorTailscale(Exception):
@@ -19,7 +20,7 @@ def _buscar_ejecutable():
                         "Tailscale", "tailscale.exe")
     if os.path.isfile(ruta):
         return ruta
-    raise ErrorTailscale("No encuentro Tailscale. ¿Está instalado?")
+    raise ErrorTailscale(tr("No encuentro Tailscale. ¿Está instalado?"))
 
 
 def _estado():
@@ -32,7 +33,7 @@ def _estado():
         ).stdout
         datos = json.loads(salida)
     except (subprocess.SubprocessError, OSError, ValueError) as error:
-        raise ErrorTailscale(f"Tailscale no respondió bien: {error}") from error
+        raise ErrorTailscale(f"{tr('Tailscale no respondió bien')}: {error}") from error
 
     return datos
 
@@ -47,13 +48,13 @@ def obtener_datos():
     """Devuelve (nombre_completo, ip) de este PC dentro de Tailscale."""
     datos = _estado()
     if datos.get("BackendState") != "Running":
-        raise ErrorTailscale("Tailscale no está conectado. Ábrelo e inicia sesión.")
+        raise ErrorTailscale(tr("Tailscale no está conectado. Ábrelo e inicia sesión."))
 
     yo = datos.get("Self") or {}
     ips = yo.get("TailscaleIPs") or []
     ip = next((i for i in ips if "." in i), None)  # IPv4: más simple para el MVP
     if not ip:
-        raise ErrorTailscale("Tailscale no me ha dado ninguna IP.")
+        raise ErrorTailscale(tr("Tailscale no me ha dado ninguna IP."))
     # DNSName termina en punto; lo quitamos. Si no hay nombre, sirve la IP.
     nombre = (yo.get("DNSName") or "").rstrip(".") or ip
     return nombre, ip

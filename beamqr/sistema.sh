@@ -3,6 +3,8 @@
 # Uso: sistema.sh instalar|actualizar|configurar|login [programa|puerto]
 set -u
 
+t() { if [ "${TW_LANG:-en}" = es ]; then echo "$2"; else echo "$1"; fi; }
+
 root() {
     if [ "$(id -u)" = 0 ]; then "$@"
     elif command -v sudo >/dev/null && id -nG | grep -Eqw 'sudo|wheel'; then sudo "$@"
@@ -14,7 +16,7 @@ root() {
 case " $ID ${ID_LIKE:-} " in
     *" arch "*) FAMILIA=arch ;;
     *" debian "*) FAMILIA=debian ;;
-    *) echo "Distribución no soportada: $ID (solo Arch, Debian y derivadas)"; exit 1 ;;
+    *) t "Unsupported distribution: $ID (only Arch, Debian and derivatives)" "Distribución no soportada: $ID (solo Arch, Debian y derivadas)"; exit 1 ;;
 esac
 
 descargar_y_ejecutar() {  # $1 = URL oficial, $2... = cómo ejecutarlo
@@ -39,10 +41,10 @@ instalar_tailscale() {
 instalar_sunshine() {
     if [ $FAMILIA = arch ]; then
         if ! grep -q '^\[lizardbyte\]' /etc/pacman.conf; then
-            echo "Se añadirá el repositorio oficial de LizardByte a /etc/pacman.conf."
-            echo "Es externo a Arch y usa SigLevel = Optional (no exige firma)."
-            read -rp "¿Continuar? (s/N) " respuesta
-            [ "$respuesta" = s ] || return 1
+            t "The official LizardByte repository will be added to /etc/pacman.conf." "Se añadirá el repositorio oficial de LizardByte a /etc/pacman.conf."
+            t "It is not part of Arch and uses SigLevel = Optional (signatures not required)." "Es externo a Arch y usa SigLevel = Optional (no exige firma)."
+            read -rp "$(t "Continue? (y/N)" "¿Continuar? (s/N)") " respuesta
+            [[ "$respuesta" = [sy] ]] || return 1
             printf '\n[lizardbyte]\nSigLevel = Optional\nServer = https://github.com/LizardByte/pacman-repo/releases/latest/download\n' |
                 root tee -a /etc/pacman.conf >/dev/null || return 1
         fi
@@ -76,7 +78,7 @@ cortafuegos() {
         for p in $udp; do regla "${p/:/-}" udp; done
         root firewall-cmd --reload
     else
-        echo "No hay ufw ni firewalld activos. Si usas nftables/iptables propios, abre TCP $tcp y UDP $udp."
+        t "Neither ufw nor firewalld is active. With your own nftables/iptables, open TCP $tcp and UDP $udp." "No hay ufw ni firewalld activos. Si usas nftables/iptables propios, abre TCP $tcp y UDP $udp."
     fi
 }
 
@@ -85,13 +87,13 @@ configurar() {
     cortafuegos "$1" || fallo=1
     if command -v tailscale >/dev/null; then
         if root systemctl enable --now tailscaled && root tailscale set --operator="$(id -un)"
-        then echo "[OK] Tailscale"; else echo "[FALLO] Tailscale"; fallo=1; fi
+        then t "[OK] Tailscale" "[OK] Tailscale"; else t "[FAILED] Tailscale" "[FALLO] Tailscale"; fallo=1; fi
     fi
     if command -v sunshine >/dev/null; then
         # Servicio de usuario: sin root. El nombre cambió entre versiones.
         if systemctl --user enable --now app-dev.lizardbyte.app.Sunshine 2>/dev/null ||
            systemctl --user enable --now sunshine
-        then echo "[OK] Sunshine"; else echo "[FALLO] Sunshine"; fallo=1; fi
+        then t "[OK] Sunshine" "[OK] Sunshine"; else t "[FAILED] Sunshine" "[FALLO] Sunshine"; fallo=1; fi
     fi
     return $fallo
 }
@@ -101,12 +103,12 @@ case "${1:-}" in
         case "${2:-}" in
             tailscale) instalar_tailscale ;;
             sunshine) instalar_sunshine ;;
-            *) echo "Programa desconocido"; exit 1 ;;
+            *) t "Unknown program" "Programa desconocido"; exit 1 ;;
         esac ;;
     actualizar) actualizar ;;
     configurar) configurar "${2:-8765}" ;;
     login)
         root systemctl enable --now tailscaled &&
             root tailscale set --operator="$(id -un)" && tailscale up ;;
-    *) echo "Uso: $0 instalar|actualizar|configurar|login"; exit 1 ;;
+    *) t "Usage: $0 instalar|actualizar|configurar|login" "Uso: $0 instalar|actualizar|configurar|login"; exit 1 ;;
 esac
