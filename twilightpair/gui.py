@@ -172,7 +172,7 @@ class Servicio:
         self.ventana, self.programa, self.estado = ventana, programa, None
         self.marco, fila = caja(QHBoxLayout, "tarjeta", 18, 14)
         ficha, dentro = caja(nombre="ficha", margen=10)
-        dentro.addWidget(imagen(QPixmap(str(RECURSOS / f"i_{programa}.png"))))
+        dentro.addWidget(imagen(QPixmap(str(RECURSOS / f"icon_{programa}.png"))))
         fila.addWidget(ficha)
         columna = QVBoxLayout()
         arriba = QHBoxLayout()
