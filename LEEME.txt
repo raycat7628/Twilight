@@ -1,0 +1,8 @@
+Twilight 3.2
+
+1. Open Twilight / Abre Twilight. (Language: top right / Idioma: arriba a la derecha.)
+2. Install what is missing / Instala lo que falte (Sunshine, Tailscale).
+3. "Pair new device" / "Emparejar nuevo dispositivo".
+
+Other device / Otro dispositivo: Tailscale + Moonlight.
+The app is not signed / El programa no esta firmado.

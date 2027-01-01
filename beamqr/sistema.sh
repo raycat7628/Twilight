@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Equivalente Linux de reparar.ps1 + winget. Hace solo lo que está escrito aquí.
+# Uso: sistema.sh instalar|actualizar|configurar|login [programa|puerto]
+set -u
+
+root() {
+    if [ "$(id -u)" = 0 ]; then "$@"
+    elif command -v sudo >/dev/null && id -nG | grep -Eqw 'sudo|wheel'; then sudo "$@"
+    else pkexec "$@"
+    fi
+}
+
+. /etc/os-release
+case " $ID ${ID_LIKE:-} " in
+    *" arch "*) FAMILIA=arch ;;
+    *" debian "*) FAMILIA=debian ;;
+    *) echo "Distribución no soportada: $ID (solo Arch, Debian y derivadas)"; exit 1 ;;
+esac
+
+descargar_y_ejecutar() {  # $1 = URL oficial, $2... = cómo ejecutarlo
+    local url=$1 guion resultado; shift
+    command -v curl >/dev/null || root apt-get install -y curl || return 1
+    guion=$(mktemp) || return 1
+    curl -fsSL "$url" -o "$guion" && "$@" "$guion"
+    resultado=$?
+    rm -f "$guion"
+    return $resultado
+}
+
+instalar_tailscale() {
+    if [ $FAMILIA = arch ]; then
+        root pacman -Syu --needed tailscale || return 1
+    else
+        descargar_y_ejecutar https://tailscale.com/install.sh sh || return 1
+    fi
+    root systemctl enable --now tailscaled && root tailscale set --operator="$(id -un)"
+}
+
+instalar_sunshine() {
+    if [ $FAMILIA = arch ]; then
+        if ! grep -q '^\[lizardbyte\]' /etc/pacman.conf; then
+            echo "Se añadirá el repositorio oficial de LizardByte a /etc/pacman.conf."
+            echo "Es externo a Arch y usa SigLevel = Optional (no exige firma)."
+            read -rp "¿Continuar? (s/N) " respuesta
+            [ "$respuesta" = s ] || return 1
+            printf '\n[lizardbyte]\nSigLevel = Optional\nServer = https://github.com/LizardByte/pacman-repo/releases/latest/download\n' |
+                root tee -a /etc/pacman.conf >/dev/null || return 1
+        fi
+        # pacman-contrib trae checkupdates, para buscar versiones sin permisos.
+        root pacman -Syu --needed lizardbyte/sunshine pacman-contrib
+    else
+        descargar_y_ejecutar https://dl.cloudsmith.io/public/lizardbyte/stable/cfg/setup/bash.deb.sh root bash &&
+            root apt-get update && root apt-get install sunshine
+    fi
+}
+
+actualizar() {
+    if [ $FAMILIA = arch ]; then
+        # Arch no admite actualizar un solo paquete: se actualiza todo el sistema.
+        root pacman -Syu
+    else
+        root apt-get update && root apt-get install --only-upgrade sunshine
+    fi
+}
+
+cortafuegos() {
+    local puerto=$1 red=100.64.0.0/10 p
+    local tcp="$puerto 47984 47989 48010" udp="47998:48000 48002 48010"
+    if systemctl is-active --quiet ufw; then
+        for p in $tcp; do root ufw allow from $red to any port "$p" proto tcp || return 1; done
+        for p in $udp; do root ufw allow from $red to any port "$p" proto udp || return 1; done
+    elif systemctl is-active --quiet firewalld; then
+        regla() { root firewall-cmd --permanent \
+            --add-rich-rule="rule family=ipv4 source address=$red port port=$1 protocol=$2 accept"; }
+        for p in $tcp; do regla "$p" tcp; done
+        for p in $udp; do regla "${p/:/-}" udp; done
+        root firewall-cmd --reload
+    else
+        echo "No hay ufw ni firewalld activos. Si usas nftables/iptables propios, abre TCP $tcp y UDP $udp."
+    fi
+}
+
+configurar() {
+    local fallo=0
+    cortafuegos "$1" || fallo=1
+    if command -v tailscale >/dev/null; then
+        if root systemctl enable --now tailscaled && root tailscale set --operator="$(id -un)"
+        then echo "[OK] Tailscale"; else echo "[FALLO] Tailscale"; fallo=1; fi
+    fi
+    if command -v sunshine >/dev/null; then
+        # Servicio de usuario: sin root. El nombre cambió entre versiones.
+        if systemctl --user enable --now app-dev.lizardbyte.app.Sunshine 2>/dev/null ||
+           systemctl --user enable --now sunshine
+        then echo "[OK] Sunshine"; else echo "[FALLO] Sunshine"; fallo=1; fi
+    fi
+    return $fallo
+}
+
+case "${1:-}" in
+    instalar)
+        case "${2:-}" in
+            tailscale) instalar_tailscale ;;
+            sunshine) instalar_sunshine ;;
+            *) echo "Programa desconocido"; exit 1 ;;
+        esac ;;
+    actualizar) actualizar ;;
+    configurar) configurar "${2:-8765}" ;;
+    login)
+        root systemctl enable --now tailscaled &&
+            root tailscale set --operator="$(id -un)" && tailscale up ;;
+    *) echo "Uso: $0 instalar|actualizar|configurar|login"; exit 1 ;;
+esac
