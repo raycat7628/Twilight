@@ -11,6 +11,9 @@ requires-python = ">=3.10"
 dependencies = ["segno>=1.6,<2", "PySide6>=6.8,<7", "keyring>=25,<26"]
 dynamic = ["version"]
 
+[project.scripts]
+twilightpair = "twilightpair.gui:main"
+
 [project.optional-dependencies]
 build = ["pyinstaller>=6.10,<7"]
 

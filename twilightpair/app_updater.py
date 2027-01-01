@@ -25,6 +25,14 @@ def empaquetada():
     return getattr(sys, "frozen", False)  # set by PyInstaller
 
 
+def gestionada(ruta=None):
+    """True if a package manager installed this copy: then pacman or apt update it."""
+    if not config.LINUX:
+        return False
+    ruta = os.path.realpath(ruta or (sys.executable if empaquetada() else __file__))
+    return ruta.startswith(("/usr/", "/opt/")) and not ruta.startswith("/usr/local/")
+
+
 def _abrir(url):
     if not url.startswith("https://"):
         raise ValueError(tr('only https downloads are allowed'))

@@ -288,6 +288,10 @@ class Ventana(QMainWindow):
                                if self.app_nueva else f"v{config.VERSION} · {tr(self.estado_app)}")
 
     def comprobar_app(self):
+        if app_updater.gestionada():  # no network request and nothing to click
+            self.estado_app = 'Updated by your package manager'
+            self.boton_app.setEnabled(False)
+            return self.pintar_app()
         self.estado_app = 'Checking…'
         self.pintar_app()
         self.fondo(app_updater.buscar, self.avisar_app)
@@ -699,7 +703,7 @@ def main():
     app.setPalette(QPalette(QColor("#2d3038"), QColor("#22252b")))
     app_updater.limpiar()
     app.setStyleSheet(HOJA)
-    app.setDesktopFileName("twilight")
+    app.setDesktopFileName("twilightpair")
     ventana = Ventana()
     ventana.resize(1180, 720)
     ventana.show()

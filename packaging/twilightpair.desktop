@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TwilightPair
+Comment=Pair Moonlight with Sunshine over Tailscale using a QR code
+Comment[es]=Empareja Moonlight con Sunshine por Tailscale con un código QR
+Exec=twilightpair
+Icon=twilightpair
+Terminal=false
+Categories=Network;Game;
+Keywords=moonlight;sunshine;tailscale;streaming;
+StartupWMClass=twilightpair

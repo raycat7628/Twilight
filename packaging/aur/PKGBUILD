@@ -1,0 +1,37 @@
+# Maintainer: raycat7628 <https://github.com/raycat7628>
+pkgname=twilightpair-bin
+pkgver=3.6
+pkgrel=1
+pkgdesc='Pair Moonlight with Sunshine over Tailscale using a QR code'
+arch=('x86_64')
+url='https://github.com/raycat7628/TwilightPair'
+license=('GPL-3.0-only')
+depends=('glibc' 'zlib' 'libglvnd' 'fontconfig' 'dbus' 'libxkbcommon-x11' 'xcb-util-cursor'
+         'xcb-util-image' 'xcb-util-keysyms' 'xcb-util-renderutil' 'xcb-util-wm' 'hicolor-icon-theme')
+optdepends=('tailscale: connect your devices'
+            'sunshine: game streaming host'
+            'ufw: open ports from the app'
+            'firewalld: open ports from the app'
+            'pacman-contrib: check for Sunshine updates'
+            'gnome-keyring: remember the Sunshine session (or kwallet)')
+provides=('twilightpair')
+conflicts=('twilightpair')
+# The executable carries its files appended at the end: stripping it would break it.
+options=('!strip' '!debug')
+_raw="https://raw.githubusercontent.com/raycat7628/TwilightPair/v$pkgver"
+source=("twilightpair-$pkgver::$url/releases/download/v$pkgver/TwilightPair-linux-x86_64"
+        "twilightpair-$pkgver.desktop::$_raw/packaging/twilightpair.desktop"
+        "twilightpair-$pkgver.png::$_raw/packaging/twilightpair.png"
+        "LICENSE-$pkgver::$_raw/LICENSE")
+# Filled in by update.sh once the release exists.
+sha256sums=('0000000000000000000000000000000000000000000000000000000000000000'
+            '0000000000000000000000000000000000000000000000000000000000000000'
+            '0000000000000000000000000000000000000000000000000000000000000000'
+            '0000000000000000000000000000000000000000000000000000000000000000')
+
+package() {
+    install -Dm755 "$srcdir/twilightpair-$pkgver" "$pkgdir/usr/bin/twilightpair"
+    install -Dm644 "$srcdir/twilightpair-$pkgver.desktop" "$pkgdir/usr/share/applications/twilightpair.desktop"
+    install -Dm644 "$srcdir/twilightpair-$pkgver.png" "$pkgdir/usr/share/icons/hicolor/128x128/apps/twilightpair.png"
+    install -Dm644 "$srcdir/LICENSE-$pkgver" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
