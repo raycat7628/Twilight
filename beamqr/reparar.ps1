@@ -10,11 +10,12 @@ function Paso($titulo, $accion) {
     catch { Write-Host "$(T '[FAILED]' '[FALLO]') $titulo : $_" -ForegroundColor Red }
 }
 
-Paso (T "Firewall rule for Twilight (Tailscale only)" "Cortafuegos para Twilight (solo desde Tailscale)") {
+Paso (T "Firewall rule for TwilightPair (Tailscale only)" "Cortafuegos para TwilightPair (solo desde Tailscale)") {
     # Borrar y crear evita reglas duplicadas al repetirlo.
     Get-NetFirewallRule -DisplayName "BeamQR" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     Get-NetFirewallRule -DisplayName "Twilight" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    New-NetFirewallRule -DisplayName "Twilight" -Direction Inbound -Action Allow -Protocol TCP `
+    Get-NetFirewallRule -DisplayName "TwilightPair" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    New-NetFirewallRule -DisplayName "TwilightPair" -Direction Inbound -Action Allow -Protocol TCP `
         -LocalPort $Puerto -RemoteAddress "100.64.0.0/10" | Out-Null
 }
 

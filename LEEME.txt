@@ -1,6 +1,6 @@
-Twilight 3.2
+TwilightPair 3.2
 
-1. Open Twilight / Abre Twilight. (Language: top right / Idioma: arriba a la derecha.)
+1. Open TwilightPair / Abre TwilightPair. (Language: top right / Idioma: arriba a la derecha.)
 2. Install what is missing / Instala lo que falte (Sunshine, Tailscale).
 3. "Pair new device" / "Emparejar nuevo dispositivo".
 

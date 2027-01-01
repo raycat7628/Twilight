@@ -13,7 +13,7 @@ from .idiomas import tr
 
 PAGINA = f"https://github.com/{config.REPO}/releases/latest"
 API = f"https://api.github.com/repos/{config.REPO}/releases/latest"
-ARCHIVO = "Twilight.exe" if os.name == "nt" else "Twilight-linux-x86_64"
+ARCHIVO = "TwilightPair.exe" if os.name == "nt" else "TwilightPair-linux-x86_64"
 
 
 def version(texto):

@@ -1,13 +1,21 @@
-# Twilight
+# TwilightPair
 
 Pair Moonlight with Sunshine over Tailscale using a QR code.
 
 ## Download
-Get `Twilight.exe` (Windows) or `Twilight-linux-x86_64` (Arch and Debian based, with systemd) from [Releases](https://github.com/raycat7628/Twilight/releases/latest).
-On Linux run `chmod +x Twilight-linux-x86_64` first. The app is not code-signed, so Windows may show a warning.
+Get `TwilightPair.exe` (Windows) or `TwilightPair-linux-x86_64` (Arch and Debian based, with systemd) from [Releases](https://github.com/raycat7628/TwilightPair/releases/latest).
+On Linux run `chmod +x TwilightPair-linux-x86_64` first. 
+## Windows warning
+The app is **not code-signed yet**, so SmartScreen may block it. Download it only from this repository and check that the hash matches the `sha256` shown on the release page:
+
+```powershell
+Get-FileHash .\TwilightPair.exe -Algorithm SHA256
+```
+
+If it matches, choose **More info → Run anyway**, or open the file's **Properties** and tick **Unblock**. On a managed PC (school or work), ask the administrator.
 
 ## Requirements
-- Host PC: Sunshine and Tailscale (Twilight can help you install them).
+- Host PC: Sunshine and Tailscale (TwilightPair can help you install them).
 - Other device: Moonlight and Tailscale, with access to the host PC.
 
 ## Pairing

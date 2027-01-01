@@ -21,8 +21,6 @@ QLabel {{ background: transparent; }}
 #verde, #gris {{ border-radius: 9px; padding: 5px 10px; font-size: 13px; }}
 #verde {{ background: #17352a; color: {VERDE}; }}
 #gris {{ background: #30333b; color: {SUAVE}; }}
-QComboBox {{ background: #2d3038; border: 1px solid #454956; border-radius: 7px; padding: 6px 10px; }}
-QComboBox QAbstractItemView {{ background: #22252b; }}
 QLineEdit {{ background: transparent; border: none; padding: 9px 0; }}
 QPushButton {{ background: #2d3038; border: 1px solid #454956; border-radius: 7px; padding: 10px 14px; }}
 QPushButton:hover {{ background: #383c46; }}
@@ -30,6 +28,11 @@ QPushButton:focus {{ border-color: #8b93a7; }}
 QPushButton:disabled {{ color: #6d717c; }}
 QPushButton#peligro {{ background: #3a2327; border-color: #7a353c; color: {ROJO}; }}
 QPushButton#peligro:hover {{ background: #4a292f; }}
+QPushButton#aviso {{ background: #3a3222; border-color: #8a6d2a; color: #f2c14e; }}
+QPushButton#hecho {{ color: #4ade80; }}
+QMenu {{ background: #2d3038; border: 1px solid #454956; border-radius: 8px; padding: 4px; }}
+QMenu::item {{ padding: 8px 24px; border-radius: 5px; }}
+QMenu::item:selected {{ background: #454956; }}
 QPushButton#plano {{ background: transparent; border: none; padding: 4px; }}
 QScrollArea, #lista {{ background: transparent; border: none; }}
 """

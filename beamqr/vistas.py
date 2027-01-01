@@ -77,4 +77,4 @@ def asistente(estados, secreto, ocupado, aviso):
 <form method="post" action="/"><input type="hidden" name="secreto" value="{e(secreto)}">
 <ul>{filas}</ul>{boton}
 <p><button name="accion" value="configurar">Configurar {config.SISTEMA}</button><br>
-Pide administrador: abre el cortafuegos a Twilight y deja los servicios en arranque automático.</p></form>{nota}""", recarga=4)
+Pide administrador: abre el cortafuegos a TwilightPair y deja los servicios en arranque automático.</p></form>{nota}""", recarga=4)

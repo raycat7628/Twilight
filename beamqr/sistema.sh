@@ -95,6 +95,11 @@ configurar() {
            systemctl --user enable --now sunshine
         then t "[OK] Sunshine" "[OK] Sunshine"; else t "[FAILED] Sunshine" "[FALLO] Sunshine"; fallo=1; fi
     fi
+    # La app lee esta marca para mostrar «Linux configurado».
+    local marca="${XDG_CONFIG_HOME:-$HOME/.config}/twilightpair/configured"
+    rm -f "$marca"
+    if [ $fallo = 0 ] && command -v tailscale >/dev/null && command -v sunshine >/dev/null
+    then mkdir -p "$(dirname "$marca")" && touch "$marca"; fi
     return $fallo
 }
 
