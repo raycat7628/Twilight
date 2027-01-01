@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 
 import segno
@@ -19,6 +20,7 @@ from .devices import TIPOS, partes
 from .i18n import tr
 from .style import HOJA, RECURSOS, ROJO, SUAVE, dibujo, icono
 from .server import crear_servidores
+from .trusted import Alta, Confianza
 from .session import Sesion
 from .sunshine import ErrorSunshine, Sunshine
 
@@ -116,7 +118,7 @@ class VentanaQR(QDialog):
                 pieza.setAlignment(Qt.AlignCenter)
                 pieza.setWordWrap(True)
             orden.addWidget(pieza)
-        threading.Thread(target=self.movil.serve_forever, daemon=True).start()
+        self.panel.abierto = True
         self.reloj = QTimer(self, timeout=self.pintar)
         self.reloj.start(1000)
         self.finished.connect(self.cerrar)
@@ -154,15 +156,103 @@ class VentanaQR(QDialog):
 
     def cerrar(self):
         self.reloj.stop()
-        self.panel.buzon.cancelar()
-
-        def apagar():
-            self.movil.shutdown()
-            self.movil.server_close()
-            self.panel.server_close()
-
-        threading.Thread(target=apagar, daemon=True).start()
+        self.panel.abierto = False
+        if time.monotonic() >= self.panel.hasta:
+            self.panel.buzon.cancelar()
         self.parent().qr = None
+        self.parent().ajustar_servidor()
+
+
+class VentanaConfianza(QDialog):
+    """Trusted devices: list, revoke and add. Adding is only possible here, on the PC."""
+
+    def __init__(self, padre):
+        super().__init__(padre)
+        self.setWindowTitle(tr('Trusted devices'))
+        self.setMinimumWidth(420)
+        orden = QVBoxLayout(self)
+        self.lista, self.detalle, self.qr, self.url = QVBoxLayout(), texto("", "suave"), QLabel(), ""
+        self.detalle.setWordWrap(True)
+        orden.addLayout(self.lista)
+        for pieza in (self.qr, self.detalle):
+            pieza.setAlignment(Qt.AlignCenter)
+            orden.addWidget(pieza)
+        self.anadir = boton('Add trusted device', "mas", self.empezar)
+        self.aprobar = boton('Approve', "mas", lambda: self.resolver(True))
+        self.rechazar = boton('Reject', "cerrar", lambda: self.resolver(False), "peligro", ROJO)
+        for b in (self.anadir, self.aprobar, self.rechazar):
+            orden.addWidget(b)
+        self.reloj = QTimer(self, timeout=self.pintar)
+        self.reloj.start(1000)
+        self.finished.connect(self.cerrar)
+        self.vistos = None
+        self.pintar()
+
+    def empezar(self):
+        ventana = self.parent()
+        if not ventana.guardada:
+            return ventana.avisar('First save your Sunshine session with "Remember me".')
+
+        def abrir(error):
+            if error:
+                return ventana.avisar(str(error))
+            ventana.servidores[0].alta = Alta()
+
+        ventana.con_servidor(abrir)
+
+    def pintar(self):
+        ventana = self.parent()
+        vistos = ventana.confianza.lista()
+        if [d["id"] for d in vistos] != self.vistos:
+            self.vistos = [d["id"] for d in vistos]
+            while self.lista.count():
+                self.lista.takeAt(0).widget().deleteLater()
+            for d in vistos:
+                self.lista.addWidget(boton(f"{tr('Revoke')}: {d['nombre']} ({d['ip']})", "papelera",
+                                           lambda d=d: self.revocar(d["id"]), "peligro", ROJO))
+        servidores = ventana.servidores
+        a = servidores[0].alta if servidores else None
+        vivo = bool(a and a.vigente() and a.estado in ("esperando", "pendiente"))
+        pendiente = vivo and a.estado == "pendiente"
+        self.anadir.setVisible(not vivo)
+        self.aprobar.setVisible(pendiente)
+        self.rechazar.setVisible(pendiente)
+        self.qr.setVisible(vivo and not pendiente)
+        if pendiente:
+            self.detalle.setText(f"{a.datos['nombre']} · {a.datos['ip']}\n{tr('Code')}: {a.datos['codigo']}\n"
+                                 + tr('Approve only if the device shows the same code. It will be able to let others in.'))
+        elif vivo:
+            url = servidores[0].url().rsplit("/p/", 1)[0] + "/alta/" + a.token
+            if url != self.url:
+                self.url, datos, mapa = url, io.BytesIO(), QPixmap()
+                segno.make(url).save(datos, kind="png", scale=7, border=3, light="white")
+                mapa.loadFromData(datos.getvalue())
+                self.qr.setPixmap(mapa)
+            self.detalle.setText(tr('Scan with the device you trust') + f"\n{url}")
+        else:
+            self.detalle.setText(tr('They can switch on the QR and approve access, like this PC.'))
+
+    def resolver(self, aceptar):
+        try:
+            self.parent().servidores[0].alta.resolver(aceptar, self.parent().confianza)
+        except OSError as error:
+            self.parent().avisar(str(error))
+        self.pintar()
+
+    def revocar(self, ident):
+        try:
+            self.parent().confianza.revocar(ident)
+        except OSError as error:
+            self.parent().avisar(str(error))
+        self.pintar()
+
+    def cerrar(self):
+        self.reloj.stop()
+        ventana = self.parent()
+        if ventana.servidores:
+            ventana.servidores[0].alta = None
+        ventana.ventana_confianza = None
+        ventana.ajustar_servidor()
 
 
 class Servicio:
@@ -197,7 +287,9 @@ class Servicio:
         self.boton.setEnabled(not self.ventana.ocupado)
 
     def pulsar(self):
-        if self.estado == "listo":
+        if self.estado == "listo" and self.programa == "sunshine":
+            self.ventana.abrir_sunshine()
+        elif self.estado == "listo":
             webbrowser.open("https://login.tailscale.com/admin/machines"
                             if self.programa == "tailscale" else config.SUNSHINE_URL)
         elif self.estado:
@@ -209,6 +301,9 @@ class Ventana(QMainWindow):
         super().__init__()
         self.fondo, self.qr, self.ocupado, self.hay_nueva = Fondo(), None, False, False
         self.estados, self.revisando, self.dibujada = {}, False, None
+        self.confianza, self.servidores, self.ventana_confianza = Confianza(), None, None
+        self.arrancando = False
+        QTimer(self, timeout=self.ajustar_servidor, interval=10000).start()  # Tailscale may come up late
         self.setWindowTitle(f"TwilightPair {config.VERSION}")
         self.setWindowIcon(QIcon(str(RECURSOS / "logo.png")))
         raiz, orden = caja(nombre="fondo", hueco=0)
@@ -301,6 +396,29 @@ class Ventana(QMainWindow):
         self.estado_app = 'Could not check' if error else 'Up to date'
         self.pintar_app()
 
+    def abrir_sunshine(self):
+        """Signed in automatically if there is a saved session; otherwise the usual browser."""
+        if not self.guardada:
+            return webbrowser.open(config.SUNSHINE_URL)
+        proceso = getattr(self, "proceso_sunshine", None)
+        if proceso and proceso.poll() is None:
+            return  # already open
+        empaquetada = app_updater.empaquetada()
+        orden = [sys.executable] + (["--sunshine"] if empaquetada else ["-m", "twilightpair.sunshine_window"])
+        raiz = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        try:
+            proceso = subprocess.Popen(orden, cwd=None if empaquetada else raiz,
+                                       env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"))
+        except OSError:
+            return webbrowser.open(config.SUNSHINE_URL)
+        self.proceso_sunshine = proceso
+
+        def vigilar(codigo, _):
+            if codigo not in (0, None):  # the window failed here: use the browser
+                webbrowser.open(config.SUNSHINE_URL)
+
+        self.fondo(proceso.wait, vigilar)
+
     def pulsar_app(self):
         if self.app_nueva:
             self.actualizar_app()
@@ -319,6 +437,8 @@ class Ventana(QMainWindow):
         self.sin_llavero.setVisible(not self.almacen)
         if datos and not (self.usuario.text() or self.clave.text()):
             self.guardada = datos
+            self.dar_credenciales()
+            self.ajustar_servidor()
             self.usuario.setText(datos[0])
             self.clave.setText(datos[1])
             self.recordar.setChecked(True)
@@ -332,6 +452,8 @@ class Ventana(QMainWindow):
 
     def borrar_sesion(self):
         self.guardada = None
+        self.dar_credenciales()
+        self.ajustar_servidor()
         if self.almacen:
             self.fondo(lambda: keystore.olvidar(self.almacen),
                        lambda _, error: error and self.avisar(str(error)))
@@ -348,6 +470,8 @@ class Ventana(QMainWindow):
     def guardar_sesion(self, credenciales):
         if self.almacen and self.recordar.isChecked() and credenciales != self.guardada:
             self.guardada = credenciales
+            self.dar_credenciales()
+            self.ajustar_servidor()
 
             def terminar(_, error):
                 if error:
@@ -460,6 +584,7 @@ class Ventana(QMainWindow):
         fila = QHBoxLayout()
         self.nuevo = boton('Pair new device', "mas", self.emparejar)
         fila.addWidget(self.nuevo, 1)
+        fila.addWidget(boton('Trusted devices', "candado", self.abrir_confianza))
         fila.addWidget(boton('Cancel request', "cerrar", self.cancelar, "peligro", ROJO))
         orden.addLayout(fila)
         self.vaciar('Enter your username and password to see them.')
@@ -579,6 +704,55 @@ class Ventana(QMainWindow):
         self.fondo(lambda: sunshine.desemparejar(cliente["uuid"]), terminar)
 
     # Pair and cancel.
+    def con_servidor(self, al_terminar):
+        """One server, shared by the QR window and the trusted devices."""
+        if self.arrancando:
+            return QTimer.singleShot(200, lambda: self.con_servidor(al_terminar))
+        if self.servidores:
+            self.dar_credenciales()
+            return al_terminar(None)
+        self.arrancando = True
+
+        def preparar():
+            nombre, ip = tailscale.obtener_datos()
+            nuevos = crear_servidores(Sesion(config.CADUCIDAD_SEGUNDOS), None, nombre, ip,
+                                      config.PUERTO, self.confianza)
+            nuevos[0].abierto = False
+            threading.Thread(target=nuevos[1].serve_forever, daemon=True).start()
+            return nuevos
+
+        def terminar(servidores, error):
+            self.arrancando = False
+            if not error:
+                self.servidores = servidores
+                self.dar_credenciales()
+            al_terminar(error)
+
+        self.fondo(preparar, terminar)
+
+    def dar_credenciales(self):
+        if self.servidores and self.guardada:
+            self.servidores[0].sunshine = Sunshine(config.SUNSHINE_URL, *self.guardada)
+        elif self.servidores and not self.qr:
+            self.servidores[0].sunshine = None  # session forgotten
+
+    def ajustar_servidor(self):
+        if self.qr or self.ventana_confianza or (self.guardada and self.confianza.lista()):
+            return self.con_servidor(lambda error: error and print(error))
+        servidores, self.servidores = self.servidores, None
+        if servidores:
+            def apagar():
+                servidores[1].shutdown()
+                for s in servidores:
+                    s.server_close()
+            threading.Thread(target=apagar, daemon=True).start()
+
+    def abrir_confianza(self):
+        if not self.ventana_confianza:
+            self.ventana_confianza = VentanaConfianza(self)
+        self.ventana_confianza.show()
+        self.ventana_confianza.raise_()
+
     def emparejar(self):
         if self.qr:
             return self.qr.raise_()
@@ -588,20 +762,20 @@ class Ventana(QMainWindow):
         self.rechazadas = None
         self.nuevo.setEnabled(False)
 
-        def preparar():
-            sunshine.pendientes()  # checks the credentials
-            nombre, ip = tailscale.obtener_datos()
-            return crear_servidores(Sesion(config.CADUCIDAD_SEGUNDOS), sunshine,
-                                    nombre, ip, config.PUERTO)
-
-        def abrir(servidores, error):
+        def abrir(error):
             self.nuevo.setEnabled(True)
             if error:
                 return self.avisar(str(error))
-            self.qr = VentanaQR(self, servidores, self.fondo)
+            self.servidores[0].sunshine = sunshine  # just checked
+            self.qr = VentanaQR(self, self.servidores, self.fondo)
             self.qr.show()
 
-        self.fondo(preparar, abrir)
+        def comprobado(_, error):
+            if error:
+                return abrir(error)
+            self.con_servidor(abrir)
+
+        self.fondo(sunshine.pendientes, comprobado)  # checks the credentials
 
     def cancelar(self):
         sunshine = self.sunshine()
@@ -697,6 +871,9 @@ def main():
     # An .exe without a console has nowhere to write: without this, print() would fail.
     if sys.stdout is None:
         sys.stdout = sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    if "--sunshine" in sys.argv:
+        from . import sunshine_window  # loads the browser engine only in this process
+        return sunshine_window.main()
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
     # Dark palette: popup windows do not always obey the style sheet.

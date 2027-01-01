@@ -44,15 +44,38 @@ def panel_qr(qr, url):
 <p>{tr('The other device needs Tailscale with access to this PC.')}</p>""", recarga=4)
 
 
-def panel_aprobar(s, secreto):
+def _orden(secreto, accion, texto):
+    return f"""<form method="post" action="/c/"><input type="hidden" name="secreto" value="{e(secreto)}">
+<button name="accion" value="{accion}">{tr(texto)}</button></form>"""
+
+
+def confianza(qr, url, secreto):
+    if not url:
+        return pagina(f"<h1>{tr('Trusted device')}</h1>" + _orden(secreto, "activar", 'Switch on the QR'), 5)
+    return pagina(f"""<h1>{tr('Scan or share the link')}</h1><img src="{qr}" alt="{tr('QR code')}">
+<p><code>{e(url)}</code></p>""" + _orden(secreto, "apagar", 'Switch off the QR'), 5)
+
+
+def formulario_alta(token):
+    return pagina(f"""<h1>{tr('Add this device as trusted')}</h1>
+<form method="post" action="/alta/{e(token)}">
+<input name="nombre" maxlength="30" required aria-label="{tr('New device name')}"
+ placeholder="{tr('New device name')}"><button>{tr('Ask the PC')}</button></form>""")
+
+
+def codigo_alta(codigo):
+    return pagina(f"<h1>{tr('Confirm on the PC')}</h1><h1>{e(codigo)}</h1>", 2)
+
+
+def panel_aprobar(s, secreto, accion="/", recarga=0):
     return pagina(f"""<h1>{tr('Pair this device?')}</h1>
 <p>{e(s.nombre)}, {tr('with IP')} <code>{e(s.ip)}</code>. {tr('It will be able to control this PC.')} {tr('Its previous pairing will be replaced.')}</p>
 <p>{tr('Approve only if you just sent the PIN.')}</p>
-<form method="post" action="/">
+<form method="post" action="{accion}">
 <input type="hidden" name="secreto" value="{e(secreto)}">
 <input type="hidden" name="id" value="{e(s.id)}">
 <button name="accion" value="aprobar">{tr('Approve')}</button>
-<button name="accion" value="rechazar">{tr('Reject')}</button></form>""")
+<button name="accion" value="rechazar">{tr('Reject')}</button></form>""", recarga)
 
 
 def asistente(estados, secreto, ocupado, aviso):

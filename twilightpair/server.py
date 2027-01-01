@@ -1,4 +1,5 @@
 """Two doors: panel (this PC only) and phone (Tailscale only, with token)."""
+import hmac
 import re
 import secrets
 import time
@@ -10,6 +11,8 @@ import segno
 from . import devices, views
 from .pairing_request import Buzon, Solicitud, elegir_pendiente
 from .sunshine import ErrorSunshine
+from .trusted import DIAS, huella
+from . import config
 
 RESULTADOS = {
     "pendiente": ('Approve on the PC', 'Waiting for your answer.'),
@@ -24,20 +27,25 @@ RESULTADOS = {
 class _Base(BaseHTTPRequestHandler):
     timeout = 10  # a hung connection must not hold a thread forever
 
-    def responder(self, cuerpo, estado=200):
+    def responder(self, cuerpo, estado=200, cookie=""):
         datos = cuerpo.encode("utf-8")
         self.send_response(estado)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(datos)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(datos)
 
-    def redirigir(self, ruta):
+    def redirigir(self, ruta, cookie=""):
         # Redirect after a POST: reloading the page does not resend the form.
         self.send_response(303)
         self.send_header("Location", ruta)
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
 
     def campos(self):
@@ -54,14 +62,15 @@ class _Base(BaseHTTPRequestHandler):
         pass
 
 
-def crear_servidores(sesion, sunshine, nombre, ip, puerto):
+def crear_servidores(sesion, sunshine, nombre, ip, puerto, confianza=None):
     url_base = f"http://{nombre}:{puerto}/p/"
     buzon = Buzon()
     secreto = secrets.token_urlsafe(16)  # stops another website from "clicking" Approve for you
 
     def resolver(id_solicitud, aprobar):
         """Approves or rejects. Used by the window and the web panel."""
-        s = buzon.tomar(id_solicitud)
+        sunshine = panel.sunshine
+        s = buzon.tomar(id_solicitud) if sunshine else None
         if not s:
             return None
         try:
@@ -102,21 +111,102 @@ def crear_servidores(sesion, sunshine, nombre, ip, puerto):
             resolver(datos.get("id"), datos.get("accion") == "aprobar")
             self.redirigir("/")
 
+    def activo():  # QR window of the PC, or switched on by a trusted device
+        return panel.abierto or time.monotonic() < panel.hasta
+
+    csrf_clave = secrets.token_bytes(32)
+
     class Movil(_Base):
+        def clave(self):
+            for parte in self.headers.get("Cookie", "").split(";"):
+                k, _, v = parte.strip().partition("=")
+                if k == "tw_trusted":
+                    return v
+            return ""
+
+        def cookie(self, clave):  # no "Secure": http inside Tailscale's encryption
+            return f"tw_trusted={clave}; Path=/; Max-Age={DIAS * 86400}; HttpOnly; SameSite=Strict"
+
+        def de_confianza(self):
+            if confianza and self.headers.get("Host") in (f"{nombre}:{puerto}", f"{ip}:{puerto}"):
+                return confianza.reconocer(self.clave(), self.client_address[0])
+
+        def csrf(self, d):
+            return hmac.new(csrf_clave, d["hash"].encode(), "sha256").hexdigest()
+
+        def confiado(self):
+            d = self.de_confianza()
+            if not d:
+                return self.responder(views.mensaje('This device is not trusted'), 403)
+            s = buzon.ver()
+            if s and s.estado == "pendiente":
+                pagina = views.panel_aprobar(s, self.csrf(d), "/c/", 5)
+            else:
+                url = url_base + sesion.token_actual()[0] if activo() else ""
+                qr = url and segno.make(url).svg_data_uri(scale=6, border=4, light="white")
+                pagina = views.confianza(qr, url, self.csrf(d))
+            self.responder(pagina, cookie=self.cookie(self.clave()))
+
+        def ordenar(self):
+            d, datos = self.de_confianza(), self.campos()
+            if not d or not hmac.compare_digest(datos.get("secreto", "").encode(), self.csrf(d).encode()):
+                return self.responder("Forbidden", 403)
+            accion = datos.get("accion")
+            if accion == "activar" and panel.sunshine:
+                if not activo():
+                    sesion.renovar()  # an old QR must not come back to life
+                panel.hasta = time.monotonic() + config.CADUCIDAD_SEGUNDOS
+            elif accion == "apagar":
+                panel.hasta = 0
+                if not panel.abierto:
+                    sesion.renovar()
+                    buzon.cancelar()
+            elif accion in ("aprobar", "rechazar"):
+                resolver(datos.get("id"), accion == "aprobar")
+            self.redirigir("/c/")
+
+        def enrolar(self, envio):
+            a = panel.alta
+            token = self.path.removeprefix("/alta/")
+            if not (a and a.vigente() and hmac.compare_digest(token.encode(), a.token.encode())):
+                return self.caducado()
+            if envio:
+                apodo = devices.limpiar(self.campos().get("nombre", ""))
+                clave = apodo and a.pedir(apodo, self.client_address[0])
+                return self.redirigir(self.path, self.cookie(clave)) if clave else self.caducado()
+            if a.estado == "esperando":
+                return self.responder(views.formulario_alta(a.token))
+            # Only the applicant may see the code.
+            if not (a.datos["ip"] == self.client_address[0] and a.datos["hash"] == huella(self.clave())):
+                return self.caducado()
+            if a.estado == "ok":
+                return self.redirigir("/c/")
+            if a.estado == "rechazada":
+                return self.responder(views.mensaje('Rejected on the PC'))
+            self.responder(views.codigo_alta(a.datos["codigo"]))
+
         def do_GET(self):
+            if self.path == "/c/":
+                return self.confiado()
+            if self.path.startswith("/alta/"):
+                return self.enrolar(False)
             token = self.path.removeprefix("/p/")
             s = buzon.ver()
             # Only the same device sees the result, even if the token is already used.
             if s and s.token == token and s.ip == self.client_address[0]:
                 recarga = 2 if s.estado in ("pendiente", "enviando") else 0
                 return self.responder(views.mensaje(*RESULTADOS[s.estado], recarga=recarga))
-            if sesion.es_valido(token):
+            if activo() and sesion.es_valido(token):
                 return self.responder(views.formulario(nombre, token))
             self.caducado()
 
         def do_POST(self):
+            if self.path == "/c/":
+                return self.ordenar()
+            if self.path.startswith("/alta/"):
+                return self.enrolar(True)
             token = self.path.removeprefix("/p/")
-            if not sesion.es_valido(token):
+            if not (activo() and sesion.es_valido(token)):
                 return self.caducado()
             datos = self.campos()
             pin = datos.get("pin", "")
@@ -127,7 +217,7 @@ def crear_servidores(sesion, sunshine, nombre, ip, puerto):
             aviso = 'The PIN is 4 digits.'
             if re.fullmatch(r"[0-9]{4}", pin):
                 try:
-                    p = elegir_pendiente(sunshine.pendientes(), movil)
+                    p = elegir_pendiente(panel.sunshine.pendientes(), movil) if panel.sunshine else None
                     if not p:
                         aviso = 'Sunshine cannot see your request. Select the PC in Moonlight again.'
                     elif buzon.dejar(Solicitud(token, p["id"], apodo or p.get("name", 'Device'),
@@ -148,5 +238,6 @@ def crear_servidores(sesion, sunshine, nombre, ip, puerto):
     panel = ThreadingHTTPServer(("127.0.0.1", puerto), Panel)
     # What the window needs to show the QR and approve without a browser.
     panel.buzon, panel.resolver = buzon, resolver
+    panel.sunshine, panel.alta, panel.abierto, panel.hasta = sunshine, None, True, 0
     panel.url = lambda: url_base + sesion.token_actual()[0]
     return (panel, ThreadingHTTPServer((ip, puerto), Movil))
