@@ -30,7 +30,14 @@ def tr(text):
     return ES.get(text, text) if current == "es" else text
 
 
-ES = {'Online': 'En línea',
+ES = {'Uninstall TwilightPair only': 'Desinstalar solo TwilightPair',
+      'Uninstall TwilightPair, Tailscale and Sunshine': 'Desinstalar TwilightPair, Tailscale y Sunshine',
+      'Expel the guest first.': 'Primero expulsa al invitado.',
+      'This removes TwilightPair, its data and its firewall rules.': 'Se eliminará TwilightPair, sus datos y sus reglas de cortafuegos.',
+      'It also removes Tailscale and Sunshine. Remote access to this PC will be lost.': 'También se eliminarán Tailscale y Sunshine. Se perderá el acceso remoto a este PC.',
+      'Type UNINSTALL to continue:': 'Escribe UNINSTALL para continuar:',
+      'Open in the TwilightPair app (coming soon)': 'Abrir en la app TwilightPair (próximamente)',
+      'Online': 'En línea',
       'Guests': 'Invitados',
       'A guest can control this PC. Invite only people you trust.': 'Un invitado puede controlar este PC. Invita solo a gente de confianza.',
       'Tailscale API access token': 'Token de API de Tailscale',

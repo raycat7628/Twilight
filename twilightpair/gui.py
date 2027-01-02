@@ -372,7 +372,7 @@ class Ventana(QMainWindow):
         vertical.addWidget(texto('Services', "seccion"))
         arriba = QHBoxLayout()
         arriba.setSpacing(24)
-        self.servicios = {p: Servicio(self, p) for p in ("tailscale", "sunshine")}
+        self.servicios = {p: Servicio(self, p) for p in ("sunshine", "tailscale")}
         for s in self.servicios.values():
             arriba.addWidget(s.marco, 1)
         vertical.addLayout(arriba)

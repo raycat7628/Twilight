@@ -150,7 +150,39 @@ restaurar() {  # $1 = backup file
         systemctl --user enable --now sunshine
 }
 
+desinstalar_app() {  # only our own firewall rule
+    local red=100.64.0.0/10
+    if systemctl is-active --quiet ufw; then
+        root ufw delete allow from $red to any port 8765 proto tcp
+    elif systemctl is-active --quiet firewalld; then
+        root firewall-cmd --permanent --remove-rich-rule="rule family=ipv4 source address=$red port port=8765 protocol=tcp accept" &&
+            root firewall-cmd --reload
+    fi
+}
+
+quitar_paquete() {
+    if [ $FAMILIA = arch ]; then
+        ! pacman -Q "$1" >/dev/null 2>&1 || root pacman -Rns "$1"
+    else
+        ! dpkg -s "$1" >/dev/null 2>&1 || root apt-get purge "$1"
+    fi
+}
+
+desinstalar_todo() {  # $1 = backup of the Sunshine settings
+    detener
+    if [ -d "$SUNSHINE_DIR" ]; then
+        (umask 077; tar -czf "$1" -C "$(dirname "$SUNSHINE_DIR")" sunshine) || return 1
+    fi
+    quitar_cortafuegos || return 1
+    quitar_paquete sunshine || return 1
+    rm -rf "$SUNSHINE_DIR"
+    command -v tailscale >/dev/null && root tailscale logout
+    quitar_paquete tailscale
+}
+
 case "${1:-}" in
+    uninstall-app) desinstalar_app ;;
+    uninstall-all) desinstalar_todo "$2" ;;
     reset) reiniciar "$2" ;;
     restore) restaurar "$2" ;;
     install)

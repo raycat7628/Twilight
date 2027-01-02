@@ -26,6 +26,7 @@ def formulario(nombre_pc, token, aviso=""):
 <ol><li>{tr('In Moonlight, add this PC:')} <code>{e(nombre_pc)}</code></li>
 <li>{tr('Select it and remember the PIN. Keep the request open.')}</li>
 <li>{tr('Come back here and send it.')}</li></ol>
+<p><a href="twilightpair://pair?host={e(nombre_pc)}&amp;port={config.PUERTO}&amp;token={e(token)}">{tr('Open in the TwilightPair app (coming soon)')}</a></p>
 <form method="post" action="/p/{e(token)}">
 <input name="nombre" maxlength="30" required placeholder="{tr('New device name')}"
  aria-label="{tr('New device name')}">

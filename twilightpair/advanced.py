@@ -1,7 +1,7 @@
 """The "Advanced settings" window."""
-from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QLabel, QMessageBox, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QInputDialog, QLabel, QMessageBox, QPushButton, QVBoxLayout
 
-from . import maintenance
+from . import guests, maintenance, uninstall
 from .i18n import tr
 
 
@@ -15,7 +15,10 @@ class AdvancedDialog(QDialog):
         note.setWordWrap(True)
         layout.addWidget(note)
         for text, action, style in (("Reinstall Sunshine from scratch", self.reset, "peligro"),
-                                    ("Restore backup", self.restore, "")):
+                                    ("Restore backup", self.restore, ""),
+                                    ("Uninstall TwilightPair only", lambda: self.uninstall(False), "peligro"),
+                                    ("Uninstall TwilightPair, Tailscale and Sunshine",
+                                     lambda: self.uninstall(True), "peligro")):
             button = QPushButton(tr(text))
             button.setObjectName(style)
             button.clicked.connect(lambda _=False, a=action: a())
@@ -39,6 +42,38 @@ class AdvancedDialog(QDialog):
         if path and QMessageBox.question(self, "TwilightPair", tr(
                 "The current Sunshine settings will be replaced. Continue?")) == QMessageBox.Yes:
             self.start("restore", path)
+
+    def uninstall(self, everything):
+        window = self.window
+        if guests.load():
+            return window.avisar("Expel the guest first.")
+        what = tr("This removes TwilightPair, its data and its firewall rules.")
+        if everything:
+            what += "\n" + tr("It also removes Tailscale and Sunshine. Remote access to this PC will be lost.")
+        typed, ok = QInputDialog.getText(self, "TwilightPair",
+                                         what + "\n" + tr("Type UNINSTALL to continue:"))
+        if not ok or typed != "UNINSTALL" or window.ocupado:
+            return
+        window.ocupado = True
+        action = "uninstall-all" if everything else "uninstall-app"
+        backup = maintenance.new_backup_path() if everything else maintenance.FOLDER
+
+        def work():
+            # Our files go last: if a system step fails, the app is still there to retry.
+            if not maintenance.run(action, backup):
+                return False
+            uninstall.remove_data()
+            uninstall.remove_program()
+            return True
+
+        def done(ok, error):
+            window.ocupado = False
+            if ok:
+                return QApplication.quit()
+            window.avisar("It did not finish. Check the terminal messages.")
+
+        self.close()
+        window.fondo(work, done)
 
     def start(self, action, backup):
         window = self.window
