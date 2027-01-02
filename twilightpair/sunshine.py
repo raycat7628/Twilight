@@ -55,6 +55,9 @@ class Sunshine:
         """Cancels all half-done requests and returns how many were removed."""
         return sum(self.cancelar(p["id"]) for p in self.pendientes() if p.get("id"))
 
+    def cerrar_app(self):
+        self._pedir({}, "/api/apps/close")
+
     def clientes(self):
         return self._pedir(ruta="/api/clients/list").get("named_certs", [])
 

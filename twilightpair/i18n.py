@@ -30,7 +30,18 @@ def tr(text):
     return ES.get(text, text) if current == "es" else text
 
 
-ES = {'Copied to clipboard': 'Copiado al portapapeles',
+ES = {'Guests': 'Invitados',
+      'A guest can control this PC. Invite only people you trust.': 'Un invitado puede controlar este PC. Invita solo a gente de confianza.',
+      'Tailscale API access token': 'Token de API de Tailscale',
+      'Get a token': 'Conseguir un token',
+      'Create invitation': 'Crear invitación',
+      'Expel guest now': 'Expulsar invitado',
+      'Time left': 'Tiempo restante',
+      'Your friend accepts this link first. Then use Pair new device and send them that link.': 'Tu amigo acepta primero este enlace. Después usa Emparejar nuevo dispositivo y envíale ese otro.',
+      'Access removed, but unpair the guest by hand: no Sunshine session.': 'Acceso retirado, pero desempareja al invitado a mano: no hay sesión de Sunshine.',
+      'The guest device could not be identified. Check the paired devices.': 'No se pudo identificar el dispositivo invitado. Revisa los emparejados.',
+      'The guest still appears in Tailscale. Remove the share in the admin console.': 'El invitado sigue apareciendo en Tailscale. Quita el acceso en el panel de administración.',
+      'Copied to clipboard': 'Copiado al portapapeles',
       '⚠ The other device must be connected to Tailscale.': '⚠ El otro dispositivo debe estar conectado a Tailscale.',
       'The other device must be connected to Tailscale.': 'El otro dispositivo debe estar conectado a Tailscale.',
       'Port 8765 is busy. Close other copies of TwilightPair.': 'El puerto 8765 está ocupado. Cierra otras copias de TwilightPair.',

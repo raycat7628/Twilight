@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFrame, QHBoxLa
                                QWidget)
 
 from .advanced import AdvancedDialog
+from .guest_window import Guests
 from . import sunshine_updates, app_updater, config, elevation, guide, i18n, installer, linux, keystore, system_check, tailscale
 from .devices import TIPOS, partes
 from .i18n import tr
@@ -623,6 +624,8 @@ class Ventana(QMainWindow):
         self.iconos_cancelar = (self.boton_cancelar.icon(), boton("", "cerrar", color=ROJO).icon())
         self.en_sunshine = False  # Sunshine is waiting for a PIN
         QTimer(self, timeout=self.pintar_cancelar).start(1000)
+        self.invitados = Guests(self)
+        fila.addWidget(boton('Guests', "candado", self.invitados.open))
         fila.addWidget(self.boton_cancelar)
         orden.addLayout(fila)
         self.vaciar('Enter your username and password to see them.')
