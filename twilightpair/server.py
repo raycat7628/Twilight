@@ -1,5 +1,6 @@
 """Two doors: panel (this PC only) and phone (Tailscale only, with token)."""
 import hmac
+import json
 import re
 import secrets
 import time
@@ -22,6 +23,10 @@ RESULTADOS = {
     "caducada": ('The request expired', 'Try again from Moonlight and scan the new QR.'),
     "rechazada": ('Rejected on the PC', ""),
 }
+
+
+ESTADOS_API = {"pendiente": "pending", "enviando": "pairing", "ok": "paired",
+               "fallo": "failed", "rechazada": "rejected", "caducada": "expired"}
 
 
 class _Base(BaseHTTPRequestHandler):
@@ -187,6 +192,8 @@ def crear_servidores(sesion, sunshine, nombre, ip, puerto, confianza=None):
             self.responder(views.codigo_alta(a.datos["codigo"]))
 
         def do_GET(self):
+            if self.path.startswith("/api/v1/p/"):
+                return self.api(False)
             if self.path == "/c/":
                 return self.confiado()
             if self.path.startswith("/alta/"):
@@ -202,6 +209,8 @@ def crear_servidores(sesion, sunshine, nombre, ip, puerto, confianza=None):
             self.caducado()
 
         def do_POST(self):
+            if self.path.startswith("/api/v1/p/"):
+                return self.api(True)
             if self.path == "/c/":
                 return self.ordenar()
             if self.path.startswith("/alta/"):
@@ -209,28 +218,58 @@ def crear_servidores(sesion, sunshine, nombre, ip, puerto, confianza=None):
             token = self.path.removeprefix("/p/")
             if not (activo() and sesion.es_valido(token)):
                 return self.caducado()
-            datos = self.campos()
+            aviso = self.solicitar(token, self.campos())
+            if aviso is None:
+                return self.caducado()
+            if not aviso:
+                return self.redirigir(self.path)
+            self.responder(views.formulario(nombre, token, aviso))
+
+        def solicitar(self, token, datos):
+            """Queues a request for approval. "" = queued, None = QR spent, else what went wrong."""
             pin = datos.get("pin", "")
             apodo = devices.limpiar(datos.get("nombre", ""))
             movil = self.client_address[0]
             if not sesion.gastar_intento():
-                return self.caducado()
-            aviso = 'The PIN is 4 digits.'
-            if re.fullmatch(r"[0-9]{4}", pin):
-                try:
-                    p = elegir_pendiente(panel.sunshine.pendientes(), movil) if panel.sunshine else None
-                    if not p:
-                        aviso = 'Sunshine cannot see your request. Select the PC in Moonlight again.'
-                    elif buzon.dejar(Solicitud(token, p["id"], apodo or p.get("name", 'Device'),
-                                               movil, pin, time.monotonic(),
-                                               tipo=datos.get("tipo", ""))):
-                        sesion.renovar()  # one QR = one request
-                        return self.redirigir(self.path)
-                    else:
-                        aviso = 'Another request is waiting on the PC.'
-                except ErrorSunshine as error:
-                    aviso = str(error)
-            self.responder(views.formulario(nombre, token, aviso))
+                return None
+            if not re.fullmatch(r"[0-9]{4}", pin):
+                return 'The PIN is 4 digits.'
+            try:
+                p = elegir_pendiente(panel.sunshine.pendientes(), movil) if panel.sunshine else None
+                if not p:
+                    return 'Sunshine cannot see your request. Select the PC in Moonlight again.'
+                if not buzon.dejar(Solicitud(token, p["id"], apodo or p.get("name", 'Device'), movil,
+                                             pin, time.monotonic(), tipo=datos.get("tipo", ""))):
+                    return 'Another request is waiting on the PC.'
+            except ErrorSunshine as error:
+                return str(error)
+            sesion.renovar()  # one QR = one request
+            return ""
+
+        # JSON door for our own client app (docs/API.md). Same rules as the web page.
+        def json(self, datos, estado=200):
+            cuerpo = json.dumps(datos).encode()
+            self.send_response(estado)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(cuerpo)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(cuerpo)
+
+        def api(self, envio):
+            token = self.path.removeprefix("/api/v1/p/")
+            s = buzon.ver()
+            if not envio and s and s.token == token and s.ip == self.client_address[0]:
+                return self.json({"state": ESTADOS_API[s.estado]})
+            if not (activo() and sesion.es_valido(token)):
+                return self.json({"error": "expired"}, 403)
+            if not envio:
+                return self.json({"app": "twilightpair", "api": 1, "pc": nombre,
+                                  "host": ip, "state": "ready"})
+            aviso = self.solicitar(token, self.campos())
+            if aviso == "":
+                return self.json({"state": "pending"})
+            self.json({"error": aviso or "expired"}, 400 if aviso else 403)
 
         def caducado(self):
             self.responder(views.mensaje('This QR is no longer valid',

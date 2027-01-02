@@ -93,7 +93,7 @@ def instalar(nueva, destino=None, abrir=_abrir, reiniciar=True):
             os.remove(temporal)
     if reiniciar:
         # The new copy must not inherit the old one's temporary folders.
-        entorno = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1")
+        entorno = dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1", TWILIGHTPAIR_RESTARTED="1")
         if os.name != "nt":
             entorno.pop("LD_LIBRARY_PATH", None)
             if "LD_LIBRARY_PATH_ORIG" in entorno:

@@ -1,4 +1,6 @@
 """The "Control Panel" window (Qt), the same on Windows and Linux."""
+import errno
+import getpass
 import io
 import os
 import shutil
@@ -11,6 +13,7 @@ import webbrowser
 import segno
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPalette, QPixmap
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QFrame, QHBoxLayout, QLabel, QMenu, QLineEdit,
                                QMainWindow, QMessageBox, QPushButton, QScrollArea, QVBoxLayout,
                                QWidget)
@@ -122,6 +125,10 @@ class VentanaQR(QDialog):
         self.volver = QTimer(self, singleShot=True, interval=3000, timeout=self.restaurar_copiar)
         self.aprobar = boton('Approve', "mas", lambda: self.resolver(True))
         self.rechazar = boton('Reject', "cerrar", lambda: self.resolver(False), "peligro", ROJO)
+        aviso = texto('⚠ The other device must be connected to Tailscale.', "alerta")
+        aviso.setWordWrap(True)
+        aviso.setAlignment(Qt.AlignCenter)
+        orden.addWidget(aviso)
         for pieza in (self.titulo, self.qr, self.detalle, self.copiar, self.aprobar, self.rechazar):
             if isinstance(pieza, QLabel):
                 pieza.setAlignment(Qt.AlignCenter)
@@ -135,7 +142,7 @@ class VentanaQR(QDialog):
 
     def copiar_enlace(self):
         QApplication.clipboard().setText(self.url)
-        poner(self.copiar, 'Copied')
+        poner(self.copiar, 'Copied to clipboard')
         resaltar(self.copiar, "copiado")
         self.volver.start()
 
@@ -166,7 +173,7 @@ class VentanaQR(QDialog):
         self.titulo.setText(tr('Scan or share the link'))
         ultimo = {"ok": 'Paired. Go back to Moonlight.', "fallo": 'Pairing failed.',
                   "enviando": 'Pairing…'}.get(s.estado if s else "", "")
-        self.detalle.setText(f"{tr(ultimo)}\n{url}\n{tr('The other device needs Tailscale.')}".strip())
+        self.detalle.setText(f"{tr(ultimo)}\n{url}".strip())
 
     def resolver(self, aprobar):
         if self.solicitud:
@@ -612,7 +619,11 @@ class Ventana(QMainWindow):
         self.nuevo = boton('Pair new device', "mas", self.emparejar)
         fila.addWidget(self.nuevo, 1)
         fila.addWidget(boton('Trusted devices', "candado", self.abrir_confianza))
-        fila.addWidget(boton('Cancel request', "cerrar", self.cancelar, "peligro", ROJO))
+        self.boton_cancelar = boton('Cancel request', "cerrar", self.cancelar)
+        self.iconos_cancelar = (self.boton_cancelar.icon(), boton("", "cerrar", color=ROJO).icon())
+        self.en_sunshine = False  # Sunshine is waiting for a PIN
+        QTimer(self, timeout=self.pintar_cancelar).start(1000)
+        fila.addWidget(self.boton_cancelar)
         orden.addLayout(fila)
         self.vaciar('Enter your username and password to see them.')
         return marco
@@ -624,6 +635,13 @@ class Ventana(QMainWindow):
         QMessageBox.warning(self, "TwilightPair", tr(mensaje))
 
     # Service status and device list.
+    def pintar_cancelar(self):
+        s = self.servidores[0].buzon.ver() if self.servidores else None
+        rojo = self.en_sunshine or bool(s and s.estado == "pendiente")
+        if rojo != (self.boton_cancelar.objectName() == "peligro"):
+            resaltar(self.boton_cancelar, "peligro" if rojo else "")
+            self.boton_cancelar.setIcon(self.iconos_cancelar[rojo])
+
     def revisar(self):
         if self.revisando:
             return
@@ -635,6 +653,11 @@ class Ventana(QMainWindow):
                 ip = tailscale.obtener_datos()[1]
             except tailscale.ErrorTailscale:
                 ip = ""
+            try:
+                self.en_sunshine = bool(self.guardada and Sunshine(
+                    config.SUNSHINE_URL, *self.guardada).pendientes())
+            except ErrorSunshine:
+                self.en_sunshine = False
             return estados, ip
 
         def pintar(valor, error):
@@ -750,6 +773,9 @@ class Ventana(QMainWindow):
 
         def terminar(servidores, error):
             self.arrancando = False
+            if isinstance(error, OSError) and (error.errno == errno.EADDRINUSE
+                                               or getattr(error, "winerror", 0) == 10048):
+                error = OSError(tr('Port 8765 is busy. Close other copies of TwilightPair.'))
             if not error:
                 self.servidores = servidores
                 self.dar_credenciales()
@@ -895,6 +921,13 @@ class Ventana(QMainWindow):
                    else lambda: sunshine_updates.actualizar(ejecutar), terminar)
 
 
+def ya_abierta(nombre):
+    """True if another copy is running; it is asked to show its window."""
+    enchufe = QLocalSocket()
+    enchufe.connectToServer(nombre)
+    return enchufe.waitForConnected(500)
+
+
 def main():
     # An .exe without a console has nowhere to write: without this, print() would fail.
     if sys.stdout is None:
@@ -906,10 +939,26 @@ def main():
     app.setStyle("Fusion")
     # Dark palette: popup windows do not always obey the style sheet.
     app.setPalette(QPalette(QColor("#2d3038"), QColor("#22252b")))
+    nombre = f"twilightpair-{getpass.getuser()}"
+    # After an update the old copy is still closing: do not give way to it.
+    if not os.environ.pop("TWILIGHTPAIR_RESTARTED", "") and ya_abierta(nombre):
+        return
+    QLocalServer.removeServer(nombre)  # leftover from a crash
+    unica = QLocalServer()
+    unica.setSocketOptions(QLocalServer.UserAccessOption)
+    unica.listen(nombre)
     app_updater.limpiar()
     app.setStyleSheet(HOJA)
     app.setDesktopFileName("twilightpair")
     ventana = Ventana()
     ventana.resize(1180, 720)
     ventana.show()
+
+    def mostrar():
+        unica.nextPendingConnection()
+        ventana.showNormal()
+        ventana.raise_()
+        ventana.activateWindow()
+
+    unica.newConnection.connect(mostrar)
     sys.exit(app.exec())

@@ -40,10 +40,10 @@ def panel_qr(qr, url):
     return pagina(f"""<h1>{tr('Scan or share the link')}</h1><img src="{qr}" alt="{tr('QR code')}">
 <p><code id="enlace">{e(url)}</code></p>
 <button type="button" onclick="const b=this;navigator.clipboard.writeText(document.getElementById('enlace').textContent)
-.then(()=>{{b.textContent='{tr('Copied')}';b.style.background='#1f7a45';clearTimeout(b.t);
+.then(()=>{{b.textContent='{tr('Copied to clipboard')}';b.style.background='#1f7a45';clearTimeout(b.t);
 b.t=setTimeout(()=>{{b.textContent='{tr('Copy link')}';b.style.background=''}},3000)}},
 ()=>b.textContent='{tr('Select and copy the text')}')">{tr('Copy link')}</button>
-<p>{tr('The other device needs Tailscale with access to this PC.')}</p>""", recarga=10)
+<p style="background:#3a3222;color:#f2c14e;border:1px solid #8a6d2a;border-radius:8px;padding:10px"><b>⚠ {tr('The other device must be connected to Tailscale.')}</b></p>""", recarga=10)
 
 
 def _orden(secreto, accion, texto):

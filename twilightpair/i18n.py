@@ -30,7 +30,11 @@ def tr(text):
     return ES.get(text, text) if current == "es" else text
 
 
-ES = {'Copied': 'Copiado',
+ES = {'Copied to clipboard': 'Copiado al portapapeles',
+      '⚠ The other device must be connected to Tailscale.': '⚠ El otro dispositivo debe estar conectado a Tailscale.',
+      'The other device must be connected to Tailscale.': 'El otro dispositivo debe estar conectado a Tailscale.',
+      'Port 8765 is busy. Close other copies of TwilightPair.': 'El puerto 8765 está ocupado. Cierra otras copias de TwilightPair.',
+      'Copied': 'Copiado',
       '⚠ Install': '⚠ Instalar',
       'Advanced settings': 'Ajustes avanzados',
       'For emergencies only. Backups are saved in': 'Solo para emergencias. Las copias se guardan en',
