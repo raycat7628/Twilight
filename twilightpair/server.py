@@ -205,7 +205,7 @@ def crear_servidores(sesion, sunshine, nombre, ip, puerto, confianza=None):
                 recarga = 2 if s.estado in ("pendiente", "enviando") else 0
                 return self.responder(views.mensaje(*RESULTADOS[s.estado], recarga=recarga))
             if activo() and sesion.es_valido(token):
-                return self.responder(views.formulario(nombre, token))
+                return self.responder(views.formulario(ip, token))
             self.caducado()
 
         def do_POST(self):
@@ -223,7 +223,7 @@ def crear_servidores(sesion, sunshine, nombre, ip, puerto, confianza=None):
                 return self.caducado()
             if not aviso:
                 return self.redirigir(self.path)
-            self.responder(views.formulario(nombre, token, aviso))
+            self.responder(views.formulario(ip, token, aviso))
 
         def solicitar(self, token, datos):
             """Queues a request for approval. "" = queued, None = QR spent, else what went wrong."""

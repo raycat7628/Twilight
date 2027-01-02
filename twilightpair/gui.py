@@ -736,7 +736,7 @@ class Ventana(QMainWindow):
                                     "suave"))
             fila.addLayout(columna, 1)
             activo = ip in conectados
-            fila.addWidget(texto('Connected' if activo else 'Paired',
+            fila.addWidget(texto('Online' if activo else 'Paired',
                                  "verde" if activo else "gris"))
             fila.addWidget(boton('Unpair', "papelera",
                                  lambda c=cliente, n=nombre: self.desemparejar(c, n), "peligro", ROJO))

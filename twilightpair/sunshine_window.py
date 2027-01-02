@@ -3,9 +3,9 @@
 The password is never passed between processes or written to a browser profile."""
 import sys
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QIcon
-from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile
+from PySide6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineScript
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication
 
@@ -18,6 +18,18 @@ LOCAL = QUrl(config.SUNSHINE_URL)
 def es_sunshine(url):
     """Credentials and the self-signed certificate are accepted for this address only."""
     return (url.scheme(), url.host(), url.port()) == (LOCAL.scheme(), LOCAL.host(), LOCAL.port())
+
+
+# The profile is kept in memory only, so the theme has to be chosen again on every start.
+OSCURO = "if (!localStorage.getItem('theme')) localStorage.setItem('theme', 'dark');"
+
+
+def tema_oscuro(perfil):
+    guion = QWebEngineScript()
+    guion.setSourceCode(OSCURO)
+    guion.setInjectionPoint(QWebEngineScript.DocumentCreation)  # before Sunshine reads it
+    guion.setWorldId(QWebEngineScript.MainWorld)
+    perfil.scripts().insert(guion)
 
 
 class Pagina(QWebEnginePage):
@@ -60,8 +72,10 @@ def main():
     if not sesion:
         sys.exit(2)
     app = QApplication(sys.argv[:1])
+    app.styleHints().setColorScheme(Qt.ColorScheme.Dark)  # for the "auto" theme
     app.setWindowIcon(QIcon(str(RECURSOS / "logo.png")))
     perfil = QWebEngineProfile()  # no name: nothing is written to disk
+    tema_oscuro(perfil)
     vista = QWebEngineView()
     pagina = Pagina(perfil, vista, sesion)
     vista.setPage(pagina)

@@ -30,7 +30,8 @@ def tr(text):
     return ES.get(text, text) if current == "es" else text
 
 
-ES = {'Guests': 'Invitados',
+ES = {'Online': 'En línea',
+      'Guests': 'Invitados',
       'A guest can control this PC. Invite only people you trust.': 'Un invitado puede controlar este PC. Invita solo a gente de confianza.',
       'Tailscale API access token': 'Token de API de Tailscale',
       'Get a token': 'Conseguir un token',

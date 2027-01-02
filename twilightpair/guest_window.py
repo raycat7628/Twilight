@@ -3,10 +3,10 @@ import time
 import webbrowser
 
 import segno
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QApplication, QDialog, QLabel, QLineEdit, QPushButton, QSpinBox,
-                               QVBoxLayout)
+from PySide6.QtWidgets import (QApplication, QDialog, QLabel, QLayout, QLineEdit, QPushButton,
+                               QSpinBox, QVBoxLayout)
 
 from . import config, guests, keystore
 from .i18n import tr
@@ -70,6 +70,9 @@ class GuestDialog(QDialog):
         self.owner = owner
         self.setWindowTitle(tr("Guests"))
         layout = QVBoxLayout(self)
+        # The window follows its content and cannot be squeezed, so the QR stays square.
+        layout.setSizeConstraint(QLayout.SetFixedSize)
+        self.setMinimumWidth(460)
         note = QLabel(tr("A guest can control this PC. Invite only people you trust."))
         note.setObjectName("alerta")
         note.setWordWrap(True)
@@ -85,6 +88,8 @@ class GuestDialog(QDialog):
         self.invite = QPushButton(tr("Create invitation"))
         self.invite.clicked.connect(self.create)
         self.qr, self.status = QLabel(), QLabel()
+        self.qr.setFixedSize(320, 320)
+        self.qr.setAlignment(Qt.AlignCenter)
         self.status.setWordWrap(True)
         self.copy = QPushButton(tr("Copy link"))
         self.copy.clicked.connect(lambda: QApplication.clipboard().setText(guests.load()["url"]))
@@ -93,7 +98,7 @@ class GuestDialog(QDialog):
         self.out.clicked.connect(lambda: owner.expel())
         for piece in (note, self.token, keys, self.minutes, self.invite, self.qr,
                       self.status, self.copy, self.out):
-            layout.addWidget(piece)
+            layout.addWidget(piece, 0, Qt.AlignHCenter) if piece is self.qr else layout.addWidget(piece)
         self.shown = None
         QTimer(self, timeout=self.paint).start(1000)
         self.paint()
@@ -113,7 +118,8 @@ class GuestDialog(QDialog):
             self.shown = session["url"]
             image = QPixmap()
             image.loadFromData(self.png(session["url"]))
-            self.qr.setPixmap(image)
+            # FastTransformation keeps the squares sharp for the camera.
+            self.qr.setPixmap(image.scaled(320, 320, Qt.KeepAspectRatio, Qt.FastTransformation))
 
     @staticmethod
     def png(url):
