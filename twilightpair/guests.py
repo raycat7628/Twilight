@@ -1,5 +1,7 @@
 """Temporary guests: share this PC through Tailscale for a while, then take it back."""
 import json
+import os
+import ssl
 import subprocess
 import time
 import urllib.request
@@ -12,11 +14,20 @@ API = "https://api.tailscale.com/api/v2"
 STATE = Path.home() / ".twilightpair-guest.json"  # no secrets: survives a restart
 
 
+def certificates():
+    """The binary is built on Ubuntu: point it at the certificates of other distributions."""
+    context = ssl.create_default_context()
+    for path in ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt"):
+        if os.path.isfile(path):
+            context.load_verify_locations(path)
+    return context
+
+
 def call(token, path, body=None, method=None):
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(API + path, data, method=method, headers={
         "Authorization": f"Bearer {token}", "Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=20) as reply:
+    with urllib.request.urlopen(request, timeout=20, context=certificates()) as reply:
         return json.loads(reply.read() or b"null")
 
 
